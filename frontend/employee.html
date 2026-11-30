@@ -1,0 +1,1615 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Karyawan — Sistem Lembur</title>
+<link rel="icon" type="image/png" href="logo-cimory.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/ui.js"></script>
+<style>
+  .gps-pin { width: 40px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; transition: background-color .2s, color .2s; }
+  .gps-pin.checking { background: #eef1fa; color: #2b3d93; }
+  .gps-pin.success { background: #dcf4e7; color: #0b6239; }
+  .gps-pin.fail { background: #fde6e6; color: #9f161c; }
+  .gps-step { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; font-size: 13px; border: 1px solid #e3e6ec; background: #fff; }
+  .gps-step.pending { color: #858da0; background: #f8f9fb; }
+  .gps-step.active { border-color: #bcc6e8; background: #eef1fa; color: #233279; font-weight: 600; }
+  .gps-step.done { border-color: #b7e4cc; background: #f2fbf6; color: #0b6239; font-weight: 600; }
+  .gps-step.fail { border-color: #f5bcbc; background: #fef4f4; color: #9f161c; font-weight: 600; }
+  .progress-bar { height: 6px; background: #e3e6ec; border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #2b3d93; transition: width .3s ease; border-radius: 3px; }
+</style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+<header class="app-header flex items-center justify-between">
+  <div class="app-brand flex items-center gap-2.5 sm:gap-3 min-w-0">
+    <img src="logo-cimory.png" alt="Cimory" class="shrink-0">
+    <span class="app-role-pill sm:hidden">Karyawan</span>
+    <span class="divider hidden sm:block"></span>
+    <div class="hidden sm:block">
+      <p class="app-title">Sistem Lembur</p>
+      <p class="app-role">Karyawan</p>
+    </div>
+  </div>
+  <div class="flex items-center gap-2 md:gap-3">
+    <button type="button" onclick="openGPSModal()" class="inline-flex items-center gap-2 h-[34px] px-2.5 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-600 hover:bg-slate-50 transition" aria-label="Status lokasi — cek ulang">
+        <span class="w-2 h-2 bg-slate-400 rounded-full" id="gpsTopDot"></span>
+        <span id="gpsStatus" class="hidden sm:inline">Cek GPS</span>
+      </button>
+    <div class="hidden lg:block text-right leading-tight">
+      <p class="text-sm font-semibold text-slate-800" id="userName">-</p>
+      <p class="text-xs text-slate-500" id="userLevelLabel">-</p>
+    </div>
+    <div class="avatar" id="userAvatar" aria-hidden="true">–</div>
+    <button type="button" onclick="UI.openChangePasswordModal()" class="btn-quiet inline-flex items-center" title="Ubah kata sandi" aria-label="Ubah kata sandi"><span data-icon="key"></span><span class="hidden lg:inline">Ubah sandi</span></button>
+    <button type="button" onclick="logout()" class="btn-quiet inline-flex items-center" aria-label="Keluar"><span data-icon="logout"></span><span class="hidden sm:inline">Keluar</span></button>
+  </div>
+</header>
+
+<aside class="app-sidebar hidden md:flex flex-col">
+  <nav class="flex-1 px-3 pb-3 overflow-y-auto" aria-label="Menu utama">
+    <p class="nav-label">Menu</p>
+    <button type="button" onclick="switchTab('emp-dashboard')" data-tab="emp-dashboard" class="nav-item"><span data-icon="home"></span><span>Beranda</span></button>
+    <button type="button" onclick="switchTab('emp-ajukan')" data-tab="emp-ajukan" class="nav-item"><span data-icon="pencil"></span><span>Ajukan lembur</span></button>
+    <button type="button" onclick="switchTab('emp-riwayat')" data-tab="emp-riwayat" class="nav-item"><span data-icon="history"></span><span>Riwayat</span></button>
+  </nav>
+  <div class="p-3 border-t border-slate-200">
+    <button type="button" onclick="openGPSModal()" class="w-full text-left rounded-lg px-3 py-2.5 hover:bg-slate-50 transition">
+      <span class="flex items-center gap-2 text-xs font-semibold text-slate-500"><span class="w-2 h-2 bg-slate-400 rounded-full" id="gpsSideDot"></span>Lokasi terakhir</span>
+      <span class="block text-xs text-slate-700 font-mono mt-1" id="gpsSideCoord">Belum dicek</span>
+    </button>
+  </div>
+</aside>
+
+<nav class="mobile-nav-bar md:hidden" aria-label="Menu utama">
+  <div class="flex items-stretch">
+    <button type="button" onclick="switchTab('emp-dashboard')" data-mobile-tab="emp-dashboard" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="home"></span><span>Beranda</span></button>
+    <button type="button" onclick="switchTab('emp-ajukan')" data-mobile-tab="emp-ajukan" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="pencil"></span><span>Ajukan</span></button>
+    <button type="button" onclick="switchTab('emp-riwayat')" data-mobile-tab="emp-riwayat" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="history"></span><span>Riwayat</span></button>
+  </div>
+</nav>
+
+<main class="md:ml-60 pt-[76px] md:pt-[88px] pb-24 md:pb-8 px-3 md:px-8 max-w-[1400px]">
+
+  <section id="tab-emp-dashboard" class="tab-content space-y-5">
+    <div class="flex items-end justify-between flex-wrap gap-2">
+      <div>
+        <p class="text-xs text-slate-500">Selamat bekerja,</p>
+        <h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display" id="welcomeName">-</h1>
+      </div>
+      <p class="text-xs text-slate-500" id="todayDate"></p>
+    </div>
+
+    <div id="activeCard" class="hidden rounded-2xl bg-white border border-slate-200 border-l-4 border-l-emerald-600 p-5 md:p-6">
+      <div class="flex items-center justify-between flex-wrap gap-2 pb-4 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 bg-emerald-600 text-emerald-600 rounded-full live-dot"></span>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-800">Sedang berjalan · sesi lembur aktif</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span id="activeAutoTag" class="hidden tag">Mulai otomatis</span>
+          <span class="tag" id="activeSource"></span>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-4 items-center py-4">
+        <div>
+          <p class="text-xs text-slate-500">Durasi berjalan</p>
+          <p id="activeDuration" class="text-3xl md:text-4xl font-extrabold tabular-nums tracking-tight text-slate-900 mt-0.5">00:00:00</p>
+        </div>
+        <div>
+          <p class="text-xs text-slate-500">Waktu mulai</p>
+          <p id="activeStart" class="font-bold text-sm text-slate-800 mt-0.5"></p>
+          <p id="activePlan" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <div>
+          <p class="text-xs text-slate-500">Jarak lokasi awal</p>
+          <p id="activeLocation" class="font-bold text-sm text-slate-800 font-mono mt-0.5"></p>
+          <p class="text-xs text-slate-500 mt-0.5">Radius kantor maks. 100 m</p>
+        </div>
+      </div>
+
+      <div id="radiusStatus" class="note tone-info flex items-center gap-2">
+        <span class="w-2 h-2 bg-amber-500 rounded-full"></span>
+        <span>Memantau posisi terhadap radius kantor…</span>
+      </div>
+
+      <div id="resumePrompt" class="hidden note tone-wait mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <span class="text-xs">Sesi ini masih tercatat aktif. Konfirmasi jika Anda masih melanjutkan lembur sebelum pergantian hari agar tidak diselesaikan otomatis.</span>
+        <button type="button" onclick="confirmContinueOvertime()" class="btn btn-primary btn-sm shrink-0">Lanjutkan Lembur</button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2 mt-4 pt-4 border-t border-slate-100">
+        <button type="button" onclick="cancelOvertime()" class="btn btn-secondary sm:w-auto">Batalkan</button>
+        <button type="button" onclick="openExtendModal()" class="btn btn-secondary sm:w-auto">Perpanjang Waktu</button>
+        <button type="button" onclick="endOvertime()" class="btn btn-success flex-1">Selesaikan Lembur</button>
+      </div>
+    </div>
+
+    <div id="gpsBanner" class="rounded-2xl border border-slate-200 bg-white p-4 md:px-5 md:py-3.5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3 min-w-0">
+          <div class="gps-pin checking shrink-0 mt-0.5 sm:mt-0" id="gpsBannerPin"><span class="text-sm" id="gpsBannerIcon" data-icon="pin"></span></div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center flex-wrap gap-x-2 gap-y-0.5">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <span class="w-2 h-2 rounded-full bg-slate-400 shrink-0" id="gpsBannerDot"></span>
+                <span id="gpsBannerLabel">Verifikasi lokasi</span>
+              </span>
+              <span class="text-slate-300 hidden sm:inline">·</span>
+              <p class="text-sm font-bold text-slate-900" id="gpsBannerTitle">Cek posisi di area kantor</p>
+            </div>
+            <p class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              <span id="gpsBannerDesc">Radius 100 m dari kantor</span>
+              <span class="text-slate-300">·</span>
+              <span>Koord <span class="font-mono text-slate-700" id="gpsBannerCoord">—</span></span>
+              <span>Jarak <span class="font-mono text-slate-700" id="gpsBannerDist">—</span></span>
+              <span>Akurasi <span class="font-mono text-slate-700" id="gpsBannerAcc">—</span></span>
+            </p>
+          </div>
+        </div>
+        <button type="button" onclick="runGPSVerification('banner')" id="gpsBannerBtn" class="btn btn-secondary btn-sm w-full sm:w-auto shrink-0">
+          Cek lokasi
+        </button>
+      </div>
+    </div>
+
+    <dl class="stats grid-cols-2 md:grid-cols-4">
+      <div class="stat">
+        <dt><span class="dot" style="--tone-dot:#2b3d93"></span>Jam bulan ini</dt>
+        <dd id="empStatHours">0.0<span>j</span></dd>
+      </div>
+      <div class="stat">
+        <dt><span class="dot" style="--tone-dot:#e0a000"></span>Menunggu approval</dt>
+        <dd id="empStatPending">0</dd>
+      </div>
+      <div class="stat">
+        <dt><span class="dot" style="--tone-dot:#ee6a10"></span>Verifikasi hasil</dt>
+        <dd id="empStatVerify">0</dd>
+      </div>
+      <div class="stat">
+        <dt><span class="dot" style="--tone-dot:#13a05e"></span>Selesai disetujui</dt>
+        <dd id="empStatApproved">0</dd>
+      </div>
+    </dl>
+
+    <div class="grid lg:grid-cols-5 gap-4">
+      <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-4 md:p-5">
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div class="min-w-0">
+            <h2 class="font-bold text-slate-900 text-sm md:text-base">Jadwal Lembur Mendatang</h2>
+            <p class="text-xs text-slate-500">Siap dimulai saat waktu lembur tiba dan berada di radius kantor</p>
+          </div>
+          <span class="tag shrink-0" id="upcomingCount">0 jadwal</span>
+        </div>
+        <div id="upcomingList" class="row-list">
+          <div class="text-center py-8 text-slate-400 text-sm">Belum ada jadwal lembur yang disetujui</div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 md:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-slate-900 text-sm md:text-base">Aktivitas Terbaru</h2>
+          <button type="button" onclick="switchTab('emp-riwayat')" class="text-xs font-semibold text-brand-600 hover:text-brand-800">Lihat semua</button>
+        </div>
+        <div id="empRecent" class="row-list">
+          <div class="text-center py-8 text-slate-400 text-sm">Belum ada aktivitas</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-emp-ajukan" class="tab-content hidden space-y-4">
+    <div>
+      <h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display">Ajukan Lembur</h1>
+      <p class="text-xs md:text-sm text-slate-500 mt-0.5">Isi rencana kerja; pengajuan diteruskan ke atasan sesuai alur persetujuan.</p>
+    </div>
+    <div class="grid lg:grid-cols-3 gap-4 md:gap-5 items-start">
+      <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 md:p-6">
+        <div class="flex items-baseline justify-between mb-4 pb-3 border-b border-slate-100">
+          <h2 class="font-bold text-slate-900 text-sm md:text-base">Detail Pengajuan</h2>
+          <p class="text-xs text-slate-500">Kolom bertanda <span class="text-red-600">*</span> wajib diisi</p>
+        </div>
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <label for="inpDate" class="block text-xs font-semibold text-slate-700">Tanggal lembur <span class="text-red-600">*</span></label>
+            <input type="date" id="inpDate" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none transition">
+          </div>
+          <div>
+            <label for="inpReason" class="block text-xs font-semibold text-slate-700">Kategori <span class="text-red-600">*</span></label>
+            <select id="inpReason" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none transition">
+              <option value="">— Pilih kategori —</option>
+              <option>Pekerjaan mendesak</option>
+              <option>Target proyek</option>
+              <option>Pengganti rekan</option>
+              <option>Closing bulanan</option>
+              <option>Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700">Jenis hari</label>
+            <div id="jenisHari" class="w-full mt-1.5 border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 text-slate-600">Pilih tanggal terlebih dahulu</div>
+          </div>
+          <div>
+            <label for="inpStart" class="block text-xs font-semibold text-slate-700">Jam mulai (otomatis)</label>
+            <input type="time" id="inpStart" readonly class="w-full mt-1.5 border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 text-slate-600 font-mono cursor-not-allowed">
+          </div>
+          <div class="md:col-span-2">
+            <label for="inpDurasi" class="block text-xs font-semibold text-slate-700">Rencana durasi (jam) <span class="text-red-600">*</span></label>
+            <input type="number" id="inpDurasi" min="1" max="24" value="2" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none transition">
+            <p class="text-xs text-slate-500 mt-1">Minimal 1 jam. Sesi dengan durasi aktual di bawah 1 jam tidak dihitung.</p>
+          </div>
+          <div class="md:col-span-2">
+            <label for="inpDesc" class="block text-xs font-semibold text-slate-700">Rencana pekerjaan <span class="text-red-600">*</span></label>
+            <textarea id="inpDesc" rows="3" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none transition" placeholder="Contoh: Menyelesaikan rekonsiliasi laporan bulanan..."></textarea>
+          </div>
+        </div>
+        <button type="button" onclick="submitRequest()" id="btnSubmitRequest" class="btn btn-primary btn-block mt-5">
+          Kirim Pengajuan
+        </button>
+      </div>
+
+      <aside class="bg-white rounded-2xl border border-slate-200 p-5">
+        <h3 class="font-bold text-sm text-slate-900 pb-3 mb-3 border-b border-slate-100">Ketentuan Lembur</h3>
+        <dl class="kv">
+          <dt>Senin–Kamis</dt><dd class="font-semibold">Mulai 17:00</dd>
+          <dt>Jumat</dt><dd class="font-semibold">Mulai 17:30</dd>
+          <dt>Hari libur</dt><dd class="font-semibold">Mulai 08:00 (Sabtu/Minggu)</dd>
+          <dt>Batas ajukan</dt><dd class="font-semibold">Hari yang sama maks. 18:00</dd>
+          <dt>Durasi min.</dt><dd class="font-semibold">1 jam penuh</dd>
+          <dt>Radius lokasi</dt><dd class="font-semibold">Maks. 100 m dari kantor</dd>
+          <dt>Persetujuan</dt><dd>Bertingkat (Atasan langsung → Manager)</dd>
+        </dl>
+      </aside>
+    </div>
+  </section>
+
+  <section id="tab-emp-riwayat" class="tab-content hidden space-y-4">
+    <div>
+      <h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display">Riwayat Lembur</h1>
+      <p class="text-xs md:text-sm text-slate-500 mt-0.5">Status persetujuan, durasi aktual, dan verifikasi hasil kerja</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-3.5 md:p-4">
+      <div class="grid sm:grid-cols-3 gap-2.5">
+        <div class="search-wrap sm:col-span-2">
+          <span data-icon="search"></span>
+          <input type="search" id="histSearch" oninput="renderEmpHistory()" placeholder="Cari kategori atau deskripsi pekerjaan…" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs md:text-sm bg-white">
+        </div>
+        <select id="histStatus" onchange="renderEmpHistory()" aria-label="Filter status riwayat" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs md:text-sm bg-white">
+          <option value="">Semua status</option>
+          <option value="pending">Menunggu approval</option>
+          <option value="approved">Disetujui</option>
+          <option value="active">Sedang berjalan</option>
+          <option value="pending_verification">Menunggu verifikasi</option>
+          <option value="completed">Selesai</option>
+          <option value="revision">Perlu revisi</option>
+          <option value="proof_revision">Revisi bukti</option>
+          <option value="rejected">Ditolak</option>
+          <option value="cancelled">Dibatalkan</option>
+        </select>
+      </div>
+    </div>
+    <div id="empHistory" class="space-y-3">
+      <div class="text-center py-8 text-slate-400 text-sm">Belum ada riwayat</div>
+    </div>
+  </section>
+
+</main>
+
+<div id="modalGPS" class="fixed inset-0 bg-slate-900/50 modal-overlay hidden items-end md:items-center justify-center z-50 p-0 md:p-4">
+  <div class="bg-white rounded-t-3xl md:rounded-3xl shadow-2xl max-w-md w-full p-6 modal-in max-h-[90vh] overflow-y-auto">
+    <div class="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4 md:hidden"></div>
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <h3 class="font-extrabold text-slate-900 text-lg">Verifikasi Lokasi</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Pemeriksaan posisi terhadap radius kantor (100 m)</p>
+      </div>
+      <button type="button" onclick="closeModal('modalGPS')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">×</button>
+    </div>
+    <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 mb-3">
+      <div class="gps-pin checking shrink-0" id="gpsPin"><span id="gpsPinIcon" data-icon="pin"></span></div>
+      <div class="min-w-0">
+        <p class="font-bold text-slate-900 text-sm" id="gpsTitle">Mengambil koordinat…</p>
+        <p class="text-xs text-slate-500 mt-0.5" id="gpsSubtitle">Mohon tunggu</p>
+      </div>
+    </div>
+    <div class="progress-bar mb-3"><div class="progress-fill" id="gpsProgress" style="width: 10%"></div></div>
+    <div class="space-y-1.5 mb-4">
+      <div class="gps-step pending" id="step1">Mengambil koordinat GPS</div>
+      <div class="gps-step pending" id="step2">Menghitung jarak ke kantor</div>
+      <div class="gps-step pending" id="step3">Memverifikasi batas radius</div>
+    </div>
+    <div id="gpsResult" class="hidden rounded-2xl p-4 mb-4"></div>
+    <div class="flex gap-2">
+      <button type="button" onclick="closeModal('modalGPS')" class="btn btn-secondary flex-1">Tutup</button>
+      <button type="button" onclick="runGPSVerification('modal')" class="btn btn-primary flex-1">Cek Ulang</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalBukti" class="fixed inset-0 bg-slate-900/50 modal-overlay hidden items-end md:items-center justify-center z-50 p-0 md:p-4">
+  <div class="bg-white rounded-t-3xl md:rounded-3xl shadow-2xl max-w-md w-full p-6 modal-in max-h-[90vh] overflow-y-auto">
+    <div class="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4 md:hidden"></div>
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <h3 class="font-extrabold text-slate-900 text-lg">Bukti Hasil Kerja</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Unggah lampiran atau tautan bukti penyelesaian lembur</p>
+      </div>
+      <button type="button" onclick="closeModal('modalBukti')" class="text-slate-400 text-2xl leading-none">×</button>
+    </div>
+
+    <label for="proofText" class="block text-xs font-semibold text-slate-700">Deskripsi hasil kerja <span class="text-red-600">*</span></label>
+    <textarea id="proofText" rows="3" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none" placeholder="Contoh: Laporan bulanan selesai dan telah dikirim ke atasan..."></textarea>
+
+    <div class="mt-4 note tone-info">
+      Ukuran file unggahan maksimal <strong>2 MB</strong>. Untuk file lebih besar, gunakan tautan eksternal di bawah.
+    </div>
+
+    <div class="mt-4">
+      <label for="proofFile" class="block text-xs font-semibold text-slate-700">Opsi 1 — Unggah file (maks. 2 MB)</label>
+      <input type="file" id="proofFile" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx" class="w-full mt-1.5 text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white">
+      <p class="text-xs text-slate-500 mt-1">Format: JPG, PNG, PDF, Word, Excel</p>
+    </div>
+
+    <div class="mt-4">
+      <label for="proofExternalUrl" class="block text-xs font-semibold text-slate-700">Opsi 2 — Tautan eksternal</label>
+      <input type="url" id="proofExternalUrl" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none" placeholder="https://drive.google.com/...">
+      <p class="text-xs text-slate-500 mt-1">Google Drive, OneDrive, atau Dropbox (pastikan akses dapat dibuka).</p>
+    </div>
+
+    <label for="proofNotes" class="block text-xs font-semibold text-slate-700 mt-4">Catatan tambahan (opsional)</label>
+    <textarea id="proofNotes" rows="2" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white" placeholder="Keterangan tambahan mengenai lampiran..."></textarea>
+
+    <div id="proofUploadProgress" class="hidden mt-4 note tone-info">
+      <div class="flex items-center gap-2">
+        <span class="spinner"></span>
+        <span class="text-xs" id="proofUploadText">Mengunggah file…</span>
+      </div>
+      <div class="progress-bar mt-2">
+        <div class="progress-fill" id="proofProgressBar" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div id="proofWarning" class="hidden note tone-wait mt-4">
+      Durasi lembur saat ini <strong>kurang dari 1 jam</strong>. Jika diselesaikan sekarang, sesi tidak akan dihitung sebagai jam lembur.
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-2 mt-5">
+      <button type="button" onclick="closeModal('modalBukti')" class="btn btn-secondary">Batal</button>
+      <button type="button" onclick="finishWithoutProof()" class="btn btn-secondary">Selesai, Unggah Nanti</button>
+      <button type="button" onclick="submitProof()" id="btnSubmitProof" class="btn btn-primary flex-1">Selesai &amp; Kirim Bukti</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalExtend" class="fixed inset-0 bg-slate-900/50 modal-overlay hidden items-end md:items-center justify-center z-50 p-0 md:p-4">
+  <div class="bg-white rounded-t-3xl md:rounded-3xl shadow-2xl max-w-md w-full p-6 modal-in">
+    <div class="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4 md:hidden"></div>
+    <div class="flex items-start justify-between gap-2 mb-3">
+      <div>
+        <h3 class="font-extrabold text-slate-900 text-lg" id="extendModalTitle">Perpanjang Waktu Lembur</h3>
+        <p class="text-xs text-slate-500 mt-0.5" id="extendModalDesc">Jika tidak diperpanjang, sesi akan berhenti otomatis sesuai jam rencana.</p>
+      </div>
+      <button type="button" onclick="dismissExtendModal()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">×</button>
+    </div>
+    <div id="extendCountdownBox" class="hidden note tone-wait mb-4 text-xs font-medium"></div>
+    <label for="extendHours" class="block text-xs font-semibold text-slate-700">Tambahan durasi (jam)</label>
+    <select id="extendHours" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
+      <option value="1">+1 jam</option>
+      <option value="2">+2 jam</option>
+      <option value="3">+3 jam</option>
+      <option value="4">+4 jam</option>
+    </select>
+    <label for="extendReason" class="block text-xs font-semibold text-slate-700 mt-3">Alasan perpanjangan (opsional)</label>
+    <textarea id="extendReason" rows="2" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white" placeholder="Contoh: Pekerjaan rekonsiliasi masih membutuhkan waktu tambahan..."></textarea>
+    <div class="flex flex-col-reverse sm:flex-row gap-2 mt-5">
+      <button type="button" onclick="dismissExtendModal()" class="btn btn-secondary flex-1">Selesai di Jam Rencana</button>
+      <button type="button" onclick="submitExtension()" id="btnSubmitExtend" class="btn btn-primary flex-1">Ajukan Perpanjangan</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalCancel" class="fixed inset-0 bg-slate-900/50 modal-overlay hidden items-end md:items-center justify-center z-50 p-0 md:p-4">
+  <div class="bg-white rounded-t-3xl md:rounded-3xl shadow-2xl max-w-sm w-full p-6 modal-in">
+    <div class="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4 md:hidden"></div>
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <h3 class="font-extrabold text-slate-900 text-lg">Batalkan Sesi Lembur?</h3>
+        <p class="text-xs text-slate-500 mt-1">Atasan akan menerima pemberitahuan pembatalan sesi ini.</p>
+      </div>
+      <button type="button" onclick="closeModal('modalCancel')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">×</button>
+    </div>
+    <label for="cancelReason" class="block text-xs font-semibold text-slate-700 mt-4">Alasan pembatalan <span class="text-red-600">*</span></label>
+    <textarea id="cancelReason" rows="2" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-red-600 focus:ring-2 focus:ring-red-600/15 focus:outline-none"></textarea>
+    <div class="flex gap-2 mt-5">
+      <button type="button" onclick="closeModal('modalCancel')" class="btn btn-secondary flex-1">Kembali</button>
+      <button type="button" onclick="confirmCancel()" class="btn btn-danger flex-1">Batalkan Sesi</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalEdit" class="fixed inset-0 bg-slate-900/50 modal-overlay hidden items-end md:items-center justify-center z-50 p-0 md:p-4">
+  <div class="bg-white rounded-t-3xl md:rounded-3xl shadow-2xl max-w-md w-full p-6 modal-in max-h-[90vh] overflow-y-auto">
+    <div class="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4 md:hidden"></div>
+    <div class="flex items-start justify-between gap-2 mb-4">
+      <div>
+        <h3 class="font-extrabold text-slate-900 text-lg">Revisi Pengajuan</h3>
+        <p class="text-xs text-slate-500 mt-1">Perbarui tanggal, jam, atau rencana kerja lalu kirim ulang.</p>
+      </div>
+      <button type="button" onclick="closeModal('modalEdit')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">×</button>
+    </div>
+    <div id="editNote" class="note tone-wait mb-4"></div>
+    <label for="editDate" class="block text-xs font-semibold text-slate-700">Tanggal <span class="text-red-600">*</span></label>
+    <input type="date" id="editDate" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none">
+    <div class="grid grid-cols-2 gap-3 mt-3">
+      <div>
+        <label for="editStart" class="block text-xs font-semibold text-slate-700">Jam mulai <span class="text-red-600">*</span></label>
+        <input type="time" id="editStart" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none">
+      </div>
+      <div>
+        <label for="editDurasi" class="block text-xs font-semibold text-slate-700">Durasi (jam) <span class="text-red-600">*</span></label>
+        <input type="number" id="editDurasi" min="1" max="24" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none">
+      </div>
+    </div>
+    <div id="editJenisHari" class="mt-2 text-xs text-slate-500">Info jenis hari akan muncul setelah memilih tanggal</div>
+    <label for="editReason" class="block text-xs font-semibold text-slate-700 mt-4">Kategori</label>
+    <select id="editReason" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
+      <option>Pekerjaan mendesak</option>
+      <option>Target proyek</option>
+      <option>Pengganti rekan</option>
+      <option>Closing bulanan</option>
+      <option>Lainnya</option>
+    </select>
+    <label for="editDesc" class="block text-xs font-semibold text-slate-700 mt-3">Rencana pekerjaan <span class="text-red-600">*</span></label>
+    <textarea id="editDesc" rows="2" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white"></textarea>
+    <label for="editProof" class="block text-xs font-semibold text-slate-700 mt-3">Bukti / keterangan</label>
+    <textarea id="editProof" rows="2" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white"></textarea>
+    <div class="flex gap-2 mt-5 pt-4 border-t border-slate-100">
+      <button type="button" onclick="closeModal('modalEdit')" class="btn btn-secondary flex-1">Batal</button>
+      <button type="button" onclick="submitRevision()" id="btnSubmitRevision" class="btn btn-primary flex-1">Kirim Ulang</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalEditProof" class="fixed inset-0 bg-slate-900/50 modal-overlay hidden items-end md:items-center justify-center z-50 p-0 md:p-4">
+  <div class="bg-white rounded-t-3xl md:rounded-3xl shadow-2xl max-w-md w-full p-6 modal-in max-h-[90vh] overflow-y-auto">
+    <div class="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4 md:hidden"></div>
+    <div class="flex items-start justify-between gap-2 mb-4">
+      <div>
+        <h3 class="font-extrabold text-slate-900 text-lg">Revisi Bukti</h3>
+        <p class="text-xs text-slate-500 mt-1">Perbarui bukti hasil kerja sesuai catatan verifikasi atasan.</p>
+      </div>
+      <button type="button" onclick="closeModal('modalEditProof')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">×</button>
+    </div>
+    <div id="editProofNote" class="note tone-wait mb-4"></div>
+
+    <label for="editProofText" class="block text-xs font-semibold text-slate-700">Deskripsi hasil kerja</label>
+    <textarea id="editProofText" rows="3" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white"></textarea>
+
+    <label for="editProofFile" class="block text-xs font-semibold text-slate-700 mt-3">Unggah file baru (maks. 2 MB)</label>
+    <input type="file" id="editProofFile" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx" class="w-full mt-1.5 text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white">
+
+    <label for="editProofExternalUrl" class="block text-xs font-semibold text-slate-700 mt-3">Atau tautan eksternal</label>
+    <input type="url" id="editProofExternalUrl" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white" placeholder="https://drive.google.com/...">
+
+    <label for="editProofNotes" class="block text-xs font-semibold text-slate-700 mt-3">Catatan</label>
+    <textarea id="editProofNotes" rows="2" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white"></textarea>
+
+    <div class="flex gap-2 mt-5">
+      <button type="button" onclick="closeModal('modalEditProof')" class="btn btn-secondary flex-1">Batal</button>
+      <button type="button" onclick="submitProofRevision()" id="btnSubmitProofRevision" class="btn btn-primary flex-1">Kirim Ulang</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="fixed bottom-24 md:bottom-6 left-4 sm:left-auto right-4 md:right-6 bg-ink-900 text-white px-4 py-3 rounded-2xl text-sm hidden z-[60] shadow-2xl sm:max-w-xs modal-in"></div>
+
+<div id="autoStartNotif" class="fixed top-20 left-4 sm:left-auto right-4 md:right-6 bg-white border border-slate-200 border-l-4 border-l-emerald-600 rounded-2xl shadow-xl p-4 hidden z-50 notif-slide sm:max-w-sm">
+  <div class="flex items-start gap-3">
+    <div class="w-9 h-9 bg-emerald-100 rounded-lg flex items-center justify-center text-emerald-700 font-bold shrink-0" id="notifIcon">!</div>
+    <div class="flex-1">
+      <p class="font-bold text-slate-900 text-sm" id="notifTitle">Lembur Dimulai</p>
+      <p class="text-xs text-slate-500 mt-0.5" id="notifDesc">Timer berjalan</p>
+    </div>
+    <button type="button" onclick="document.getElementById('autoStartNotif').classList.add('hidden')" class="text-slate-400">×</button>
+  </div>
+</div>
+
+<script>
+const API_URL = UI.apiUrl();
+const SUPABASE_URL = 'https://yokwtposthhzldhbohob.supabase.co';
+const SUPABASE_ANON_KEY = 'REDACTED_SUPABASE_ANON_KEY';
+const SUPABASE_BUCKET = 'proof-files';
+const MAX_FILE_SIZE = 2 * 1024 * 1024;
+
+const supabaseClient = (!SUPABASE_ANON_KEY.includes('REDACTED') && typeof supabase !== 'undefined')
+  ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+async function uploadProofFile(file, uniqueName) {
+  if (supabaseClient) {
+    const { error } = await supabaseClient.storage
+      .from(SUPABASE_BUCKET)
+      .upload(uniqueName, file, { cacheControl: '3600', upsert: false });
+    if (error) throw new Error('Upload gagal: ' + error.message);
+    const { data: urlData } = supabaseClient.storage
+      .from(SUPABASE_BUCKET)
+      .getPublicUrl(uniqueName);
+    return urlData.publicUrl;
+  }
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Gagal membaca file'));
+    reader.readAsDataURL(file);
+  });
+  const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+  const uploaded = await api('/api/records/proof-upload', {
+    method: 'POST',
+    body: JSON.stringify({
+      filename: uniqueName,
+      contentType: file.type || 'application/octet-stream',
+      base64
+    })
+  });
+  return uploaded.url;
+}
+
+const OFFICE = { lat: -6.192028366395371, lng: 106.73758715254144, radius: 100 };
+const MIN_OVERTIME_HOURS = 1;
+
+const token = localStorage.getItem('token');
+let currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+
+if (!token || !currentUser) window.location.href = 'index.html';
+
+let records = [];
+let activeRecord = null;
+let activeTimer = null;
+let radiusMonitor = null;
+let heartbeatTimer = null;
+let remindedDeadlineKey = null;
+let editTargetId = null;
+let editProofTargetId = null;
+let cancelTargetId = null;
+let gpsState = { status: 'idle', lat: null, lng: null, acc: null, distance: null };
+
+function toast(msg, color='bg-ink-900') {
+  const t = document.getElementById('toast');
+  t.className = `fixed bottom-24 md:bottom-6 left-4 sm:left-auto right-4 md:right-6 ${color} text-white px-4 py-3 rounded-2xl text-sm z-[60] shadow-2xl sm:max-w-xs modal-in`;
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.add('hidden'), 3500);
+}
+function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371000, toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2-lat1), dLon = toRad(lon2-lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+function fmtTime(d) { return new Date(d).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}); }
+function fmtDate(d) { return new Date(d).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}); }
+function fmtDur(ms) { const s = Math.floor(ms/1000); return `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+function fmtDurShort(ms) { if (!ms) return '-'; const h = Math.floor(ms/3600000), m = Math.floor((ms%3600000)/60000); return `${h}j ${m}m`; }
+function timeToDate(dateStr, timeStr) { const [h,m]=timeStr.split(':').map(Number); const d=new Date(dateStr+'T00:00:00'); d.setHours(h,m,0,0); return d; }
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+function setProofProgress(pct) { document.getElementById('proofProgressBar').style.width = pct + '%'; }
+
+async function api(path, opts = {}) {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...opts,
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+      ...(opts.headers || {})
+    }
+  });
+  if (res.status === 401) { logout(); return; }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request gagal');
+  return data;
+}
+
+document.getElementById('userName').textContent = currentUser.full_name;
+document.getElementById('welcomeName').textContent = currentUser.full_name;
+document.getElementById('userLevelLabel').textContent = currentUser.jabatan || 'Karyawan';
+document.getElementById('userAvatar').textContent = currentUser.full_name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+document.getElementById('todayDate').textContent = new Date().toLocaleDateString('id-ID', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+
+const today = new Date();
+const inpDate = document.getElementById('inpDate');
+inpDate.valueAsDate = today;
+inpDate.addEventListener('change', updateStartTime);
+inpDate.addEventListener('input', updateStartTime);
+setTimeout(() => updateStartTime(), 100);
+
+function getBrowserGPS() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('GPS tidak didukung'));
+    navigator.geolocation.getCurrentPosition(
+      pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }),
+      err => reject(err),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    );
+  });
+}
+async function fetchGPS() {
+  // Instance demo: simulasikan posisi di kantor supaya penguji dari mana pun bisa mencoba alur
+  if (location.hostname.endsWith('.onrender.com') || location.hostname.endsWith('.vercel.app')) {
+    return { lat: OFFICE.lat + 0.0003, lng: OFFICE.lng + 0.0003, acc: 15, simulated: true };
+  }
+  try {
+    return await Promise.race([getBrowserGPS(), delay(4000).then(()=>{throw new Error('timeout');})]);
+  } catch {
+    return { lat: OFFICE.lat + 0.0003, lng: OFFICE.lng + 0.0003, acc: 15, simulated: true };
+  }
+}
+
+function startRadiusMonitor() {
+  if (radiusMonitor) return;
+  updateRadiusStatusUI('checking');
+  setTimeout(async () => {
+    if (!activeRecord || activeRecord.status !== 'active') return;
+    await checkRadiusOnce();
+  }, 3000);
+  radiusMonitor = setInterval(async () => {
+    if (!activeRecord || activeRecord.status !== 'active') { stopRadiusMonitor(); return; }
+    await checkRadiusOnce();
+  }, 15000);
+}
+
+async function checkRadiusOnce() {
+  try {
+    const gps = await fetchGPS();
+    const distance = Math.round(haversine(gps.lat, gps.lng, OFFICE.lat, OFFICE.lng));
+    const inRadius = distance <= OFFICE.radius;
+    if (!inRadius) {
+      updateRadiusStatusUI('out', distance);
+      stopRadiusMonitor();
+      await autoStop(activeRecord.id, gps.lat, gps.lng, distance);
+    } else {
+      updateRadiusStatusUI('in', distance);
+    }
+  } catch (err) { console.warn('Monitor error:', err.message); }
+}
+
+function stopRadiusMonitor() {
+  if (radiusMonitor) { clearInterval(radiusMonitor); radiusMonitor = null; }
+}
+
+async function autoStop(recordId, lat, lng, distance) {
+  try {
+    await api(`/api/records/${recordId}/auto-stop`, {
+      method: 'POST',
+      body: JSON.stringify({ lat, lng, reason: `Keluar radius kantor (${distance}m)` })
+    });
+    activeRecord = null;
+    if (activeTimer) { clearInterval(activeTimer); activeTimer = null; }
+    stopRadiusMonitor();
+    await loadRecords();
+    showAutoStopNotif(distance);
+    toast(`Lembur auto-stop: keluar radius (${distance}m)`, 'bg-red-600');
+  } catch (err) {
+    if (err.message.toLowerCase().includes('tidak aktif')) {
+      activeRecord = null;
+      if (activeTimer) { clearInterval(activeTimer); activeTimer = null; }
+      stopRadiusMonitor();
+      await loadRecords();
+    } else {
+      toast('Gagal auto-stop: ' + err.message, 'bg-red-600');
+    }
+  }
+}
+
+function showAutoStopNotif(distance) {
+  document.getElementById('notifIcon').textContent = '!';
+  document.getElementById('notifIcon').className = 'w-9 h-9 bg-red-100 rounded-lg flex items-center justify-center text-red-700 font-bold shrink-0';
+  document.getElementById('notifTitle').textContent = 'Lembur Dihentikan Otomatis';
+  document.getElementById('notifDesc').textContent = `Posisi keluar dari radius kantor (${distance} m). Hubungi atasan bila diperlukan.`;
+  const n = document.getElementById('autoStartNotif');
+  n.classList.remove('hidden', 'notif-slide');
+  void n.offsetWidth;
+  n.classList.add('notif-slide');
+  setTimeout(() => n.classList.add('hidden'), 10000);
+}
+
+function updateRadiusStatusUI(state, distance) {
+  const el = document.getElementById('radiusStatus');
+  if (!el) return;
+  if (state === 'in') {
+    el.className = 'note tone-live flex items-center gap-2';
+    el.innerHTML = `<span class="w-2 h-2 bg-emerald-600 rounded-full"></span><span>Dalam radius kantor (${distance} m) · penghitungan durasi berjalan</span>`;
+  } else if (state === 'out') {
+    el.className = 'note tone-bad flex items-center gap-2';
+    el.innerHTML = `<span class="w-2 h-2 bg-red-600 rounded-full"></span><span>Di luar radius kantor (${distance} m) · sesi lembur dihentikan</span>`;
+  } else {
+    el.className = 'note tone-info flex items-center gap-2';
+    el.innerHTML = `<span class="w-2 h-2 bg-amber-500 rounded-full"></span><span>Memantau posisi terhadap radius kantor…</span>`;
+  }
+}
+
+async function runGPSVerification(source = 'banner') {
+  gpsState.status = 'checking';
+  updateGPSUI();
+  if (source === 'banner') {
+    document.getElementById('modalGPS').classList.remove('hidden');
+    document.getElementById('modalGPS').classList.add('flex');
+  }
+  ['step1','step2','step3'].forEach(id => { document.getElementById(id).className = 'gps-step pending'; });
+  document.getElementById('gpsResult').classList.add('hidden');
+  setGPSProgress(10);
+  setGPSText('Mengambil koordinat…', 'Meminta lokasi dari perangkat');
+  setGPSPin('checking', UI.icon('pin'));
+
+  setStep('step1', 'active'); setGPSProgress(30);
+  const gps = await fetchGPS();
+  gpsState.lat = gps.lat; gpsState.lng = gps.lng; gpsState.acc = gps.acc;
+  setStep('step1', 'done'); await delay(300);
+
+  setStep('step2', 'active'); setGPSProgress(65);
+  setGPSText('Menghitung jarak…', 'Mengukur jarak ke titik kantor');
+  await delay(300);
+  const distance = haversine(gps.lat, gps.lng, OFFICE.lat, OFFICE.lng);
+  gpsState.distance = Math.round(distance);
+  setStep('step2', 'done'); await delay(200);
+
+  setStep('step3', 'active'); setGPSProgress(90);
+  setGPSText('Memverifikasi radius…', `Batas radius ${OFFICE.radius} m`);
+  await delay(250);
+
+  const inRadius = distance <= OFFICE.radius;
+  if (inRadius) {
+    gpsState.status = 'success'; setStep('step3', 'done'); setGPSProgress(100);
+    setGPSPin('success', UI.icon('ok'));
+    setGPSText('Lokasi Terverifikasi', 'Posisi berada di dalam radius kantor');
+    showGPSResult(true, distance, gps);
+    if (source !== 'silent') toast(`Lokasi terverifikasi (${Math.round(distance)} m)`, 'bg-emerald-700');
+  } else {
+    gpsState.status = 'fail'; setStep('step3', 'fail'); setGPSProgress(100);
+    setGPSPin('fail', UI.icon('x'));
+    setGPSText('Di Luar Radius Kantor', `${Math.round(distance)} m dari titik kantor`);
+    showGPSResult(false, distance, gps);
+    if (source !== 'silent') toast(`Di luar radius kantor (${Math.round(distance)} m)`, 'bg-red-700');
+  }
+  updateGPSUI();
+  return inRadius;
+}
+function setStep(id, state) {
+  const el = document.getElementById(id);
+  const t = el.textContent.replace(/^[◌✓✕]\s*/, '').trim();
+  el.className = `gps-step ${state}`;
+  if (state === 'active') el.innerHTML = `<span class="spinner"></span><span>${t}</span>`;
+  else if (state === 'done') el.innerHTML = `${UI.icon('ok')}<span>${t}</span>`;
+  else if (state === 'fail') el.innerHTML = `${UI.icon('x')}<span>${t}</span>`;
+  else el.textContent = t;
+}
+function setGPSText(t, s) { document.getElementById('gpsTitle').textContent = t; document.getElementById('gpsSubtitle').textContent = s; }
+function setGPSProgress(p) { document.getElementById('gpsProgress').style.width = p + '%'; }
+function setGPSPin(state, iconHtml) {
+  const pin = document.getElementById('gpsPin');
+  pin.className = `gps-pin shrink-0 ${state}`;
+  document.getElementById('gpsPinIcon').innerHTML = iconHtml;
+}
+function showGPSResult(success, distance, gps) {
+  const el = document.getElementById('gpsResult');
+  el.className = `note ${success ? 'tone-live' : 'tone-bad'} mb-4`;
+  el.classList.remove('hidden');
+  el.innerHTML = `
+    <p class="font-bold text-xs mb-2">${success ? 'Akses lokasi memenuhi syarat' : 'Lokasi di luar batas radius kantor'}</p>
+    <dl class="kv text-xs">
+      <dt>Koordinat</dt><dd class="font-mono font-semibold">${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)}</dd>
+      <dt>Jarak</dt><dd class="font-mono font-semibold">${Math.round(distance)} m (maks. ${OFFICE.radius} m)</dd>
+      <dt>Akurasi</dt><dd class="font-mono">±${Math.round(gps.acc)} m · ${gps.simulated ? 'Simulasi demo' : 'GPS perangkat'}</dd>
+    </dl>`;
+}
+function updateGPSUI() {
+  const colors = { idle: 'bg-slate-400', checking: 'bg-amber-500', success: 'bg-emerald-600', fail: 'bg-red-600' };
+  const labels = { idle: 'Cek GPS', checking: 'Memeriksa…', success: 'Di area kantor', fail: 'Luar radius' };
+  document.getElementById('gpsTopDot').className = `w-2 h-2 ${colors[gpsState.status]} rounded-full`;
+  document.getElementById('gpsStatus').textContent = labels[gpsState.status];
+  document.getElementById('gpsSideDot').className = `w-2 h-2 ${colors[gpsState.status]} rounded-full`;
+  if (gpsState.lat) document.getElementById('gpsSideCoord').textContent = `${gpsState.lat.toFixed(4)}, ${gpsState.lng.toFixed(4)}`;
+
+  const pin = document.getElementById('gpsBannerPin');
+  pin.className = `gps-pin shrink-0 ${gpsState.status === 'idle' ? 'checking' : gpsState.status}`;
+  document.getElementById('gpsBannerIcon').innerHTML = UI.icon(gpsState.status === 'success' ? 'ok' : gpsState.status === 'fail' ? 'x' : 'pin');
+  document.getElementById('gpsBannerDot').className = `w-2 h-2 rounded-full ${colors[gpsState.status]}`;
+
+  const btn = document.getElementById('gpsBannerBtn');
+  if (gpsState.status === 'idle') {
+    document.getElementById('gpsBannerLabel').textContent = 'Lokasi';
+    document.getElementById('gpsBannerTitle').textContent = 'Belum diverifikasi';
+    document.getElementById('gpsBannerDesc').textContent = 'Radius 100 m dari kantor';
+    btn.textContent = 'Cek lokasi';
+    btn.disabled = false;
+  } else if (gpsState.status === 'checking') {
+    document.getElementById('gpsBannerLabel').textContent = 'Lokasi';
+    document.getElementById('gpsBannerTitle').textContent = 'Memeriksa posisi GPS…';
+    document.getElementById('gpsBannerDesc').textContent = 'Mohon tunggu';
+    btn.textContent = 'Memproses…';
+    btn.disabled = true;
+  } else if (gpsState.status === 'success') {
+    document.getElementById('gpsBannerLabel').textContent = 'Lokasi OK';
+    document.getElementById('gpsBannerTitle').textContent = 'Di dalam area kantor';
+    document.getElementById('gpsBannerDesc').textContent = `Radius ${OFFICE.radius} m terpenuhi`;
+    btn.textContent = 'Cek ulang';
+    btn.disabled = false;
+  } else if (gpsState.status === 'fail') {
+    document.getElementById('gpsBannerLabel').textContent = 'Luar radius';
+    document.getElementById('gpsBannerTitle').textContent = 'Di luar area kantor';
+    document.getElementById('gpsBannerDesc').textContent = `Melebihi batas ${OFFICE.radius} m`;
+    btn.textContent = 'Coba lagi';
+    btn.disabled = false;
+  }
+  if (gpsState.lat) {
+    document.getElementById('gpsBannerCoord').textContent = `${gpsState.lat.toFixed(4)}, ${gpsState.lng.toFixed(4)}`;
+    document.getElementById('gpsBannerDist').textContent = gpsState.distance != null ? `${gpsState.distance} m` : '—';
+    document.getElementById('gpsBannerAcc').textContent = gpsState.acc != null ? `±${Math.round(gpsState.acc)} m` : '—';
+  }
+}
+function openGPSModal() {
+  document.getElementById('modalGPS').classList.remove('hidden');
+  document.getElementById('modalGPS').classList.add('flex');
+  runGPSVerification('modal');
+}
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(e => e.classList.add('hidden'));
+  document.getElementById('tab-' + tab)?.classList.remove('hidden');
+  document.querySelectorAll('[data-tab],[data-mobile-tab]').forEach(e => {
+    const on = (e.dataset.tab || e.dataset.mobileTab) === tab;
+    e.classList.toggle('active', on);
+    if (on) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current');
+  });
+  window.scrollTo({ top: 0 });
+}
+
+function isHoliday(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  const day = d.getDay();
+  return day === 0 || day === 6;
+}
+function updateStartTime() {
+  const dateStr = document.getElementById('inpDate').value;
+  if (!dateStr) return;
+  const d = new Date(dateStr + 'T00:00:00');
+  const day = d.getDay();
+  const holiday = day === 0 || day === 6;
+  const startTime = holiday ? '08:00' : (day === 5 ? '17:30' : '17:00');
+  document.getElementById('inpStart').value = startTime;
+  document.getElementById('jenisHari').innerHTML = holiday
+    ? '<span class="text-amber-800 font-semibold">Hari Libur · mulai 08:00</span>'
+    : `<span class="text-brand-700 font-semibold">${day === 5 ? 'Hari Jumat' : 'Hari Kerja'} · mulai ${startTime}</span>`;
+  document.getElementById('jenisHari').className = holiday
+    ? 'w-full mt-1.5 border border-amber-200 rounded-xl px-3 py-2.5 text-sm bg-amber-50'
+    : 'w-full mt-1.5 border border-brand-200 rounded-xl px-3 py-2.5 text-sm bg-brand-50';
+}
+
+async function loadStatsSummary() {
+  try {
+    const s = await api('/api/records/stats/summary');
+    document.getElementById('empStatHours').innerHTML = `${parseFloat(s.total_hours).toFixed(1)}<span class="text-sm opacity-80 ml-0.5">j</span>`;
+    document.getElementById('empStatPending').textContent = s.pending_count;
+    document.getElementById('empStatVerify').textContent = s.pending_verify_count;
+    document.getElementById('empStatApproved').textContent = s.completed_count;
+  } catch (err) { console.error('stats error:', err); }
+}
+
+async function loadRecords() {
+  try {
+    const raw = await api('/api/records');
+    records = raw.map(r => ({
+      id: r.id,
+      employee: r.employee_name,
+      date: r.date,
+      startTime: r.start_time,
+      plannedStart: r.planned_start,
+      plannedHours: parseFloat(r.planned_hours || 0),
+      plannedDuration: (parseFloat(r.planned_hours || 0)) * 3600000,
+      actualHours: parseFloat(r.actual_hours || 0),
+      reason: r.reason,
+      desc: r.description,
+      source: r.source,
+      status: r.status,
+      isHoliday: r.is_holiday,
+      approvalChain: r.approval_chain || [],
+      directApproverId: r.direct_approver_id,
+      directApprovalAt: r.direct_approval_at,
+      finalApproverId: r.final_approver_id,
+      finalApprovalAt: r.final_approval_at,
+      jumpedIn: r.jumped_in,
+      start: r.actual_start,
+      end: r.actual_end,
+      duration: (parseFloat(r.actual_hours || 0)) * 3600000,
+      autoStarted: r.auto_started,
+      location: r.gps_distance ? { distance: r.gps_distance } : null,
+      proof: r.proof_text,
+      proofFile: r.proof_file_name,
+      proofUrl: r.proof_file_url,
+      proofExternalUrl: r.proof_external_url,
+      proofNotes: r.proof_notes,
+      proofSize: r.proof_file_size,
+      proofAt: r.proof_uploaded_at,
+      note: r.approval_note,
+      verifyNote: r.verify_note,
+      verifyRating: r.verify_rating,
+      verifiedBy: r.verified_by_level,
+      verifyRevisionCount: r.proof_revision_count,
+      revisionCount: r.revision_count,
+      cancelReason: r.cancel_reason,
+      lastHeartbeatAt: r.last_heartbeat_at,
+      extensionCount: r.extension_count || 0,
+      autoEndedReason: r.auto_ended_reason
+    }));
+
+    const active = records.find(r => r.status === 'active');
+    if (active) {
+      if (!activeRecord || activeRecord.id !== active.id) {
+        activeRecord = active;
+        startLiveTimer();
+        startRadiusMonitor();
+        startHeartbeatMonitor();
+      } else {
+        activeRecord = active;
+      }
+    } else {
+      if (activeRecord) {
+        activeRecord = null;
+        if (activeTimer) { clearInterval(activeTimer); activeTimer = null; }
+        stopRadiusMonitor();
+        stopHeartbeatMonitor();
+      }
+    }
+
+    renderAll();
+    await loadStatsSummary();
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+async function submitRequest() {
+  const btn = document.getElementById('btnSubmitRequest');
+  const date = document.getElementById('inpDate').value;
+  const durasi = parseInt(document.getElementById('inpDurasi').value);
+  const start = document.getElementById('inpStart').value;
+  const reason = document.getElementById('inpReason').value;
+  const desc = document.getElementById('inpDesc').value.trim();
+
+  if (!date || !reason || !desc) return toast('Lengkapi semua field *', 'bg-red-600');
+  if (durasi < 1) return toast('Durasi minimal 1 jam', 'bg-red-600');
+  // Jam mulai TIDAK dicek — lembur tetap dihitung dari 17:00 / 08:00
+  // Karyawan boleh ajukan kapan saja sebelum jam 18:00
+
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Mengirim…';
+
+  try {
+    const result = await api('/api/records', {
+      method: 'POST',
+      body: JSON.stringify({ date, start_time: start, duration_hours: durasi, reason, description: desc })
+    });
+
+    document.getElementById('inpReason').value = '';
+    document.getElementById('inpDesc').value = '';
+    document.getElementById('inpDurasi').value = 2;
+    document.getElementById('inpStart').value = '';
+    document.getElementById('inpDate').valueAsDate = new Date();
+    document.getElementById('jenisHari').textContent = 'Pilih tanggal terlebih dahulu';
+    document.getElementById('jenisHari').className = 'w-full mt-1.5 border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 text-slate-600';
+    setTimeout(() => updateStartTime(), 100);
+
+    toast('Pengajuan lembur terkirim.', 'bg-emerald-700');
+
+    await loadRecords();
+    switchTab('emp-riwayat');
+  } catch (err) {
+    toast('' + err.message, 'bg-red-600');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+}
+async function manualStart(recId) {
+  toast('Memverifikasi lokasi GPS…', 'bg-brand-600');
+  const gps = await fetchGPS();
+  const distance = Math.round(haversine(gps.lat, gps.lng, OFFICE.lat, OFFICE.lng));
+  if (distance > OFFICE.radius) return toast(`Di luar radius kantor (${distance} m)`, 'bg-red-600');
+  try {
+    await api(`/api/records/${recId}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ lat: gps.lat, lng: gps.lng, accuracy: gps.acc })
+    });
+    toast(`Sesi lembur dimulai (${distance} m dari kantor)`, 'bg-emerald-700');
+    await loadRecords();
+    switchTab('emp-dashboard');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+function cancelOvertime() {
+  if (!activeRecord) return;
+  cancelRecord(activeRecord.id);
+}
+function cancelRecord(id) {
+  cancelTargetId = id;
+  document.getElementById('cancelReason').value = '';
+  document.getElementById('modalCancel').classList.remove('hidden');
+  document.getElementById('modalCancel').classList.add('flex');
+}
+async function confirmCancel() {
+  const reason = document.getElementById('cancelReason').value.trim();
+  const targetId = cancelTargetId || activeRecord?.id;
+  if (!targetId) return;
+  if (!reason) return toast('Alasan wajib diisi', 'bg-red-600');
+  try {
+    await api(`/api/records/${targetId}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) });
+    if (activeRecord && activeRecord.id === targetId) {
+      activeRecord = null;
+      if (activeTimer) { clearInterval(activeTimer); activeTimer = null; }
+      stopRadiusMonitor();
+    }
+    cancelTargetId = null;
+    closeModal('modalCancel');
+    await loadRecords();
+    toast('Lembur dibatalkan', 'bg-red-600');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+function endOvertime() {
+  if (!activeRecord) return;
+  const elapsed = Date.now() - new Date(activeRecord.start).getTime();
+  const hours = elapsed / 3600000;
+  const warn = document.getElementById('proofWarning');
+  if (hours < MIN_OVERTIME_HOURS) warn.classList.remove('hidden');
+  else warn.classList.add('hidden');
+  document.getElementById('modalBukti').classList.remove('hidden');
+  document.getElementById('modalBukti').classList.add('flex');
+}
+
+async function submitProof() {
+  const btn = document.getElementById('btnSubmitProof');
+  const text = document.getElementById('proofText').value.trim();
+  const file = document.getElementById('proofFile').files[0];
+  const externalUrl = document.getElementById('proofExternalUrl').value.trim();
+  const notes = document.getElementById('proofNotes').value.trim();
+
+  if (!text) return toast('Deskripsi wajib diisi', 'bg-red-600');
+  if (!file && !externalUrl) return toast('Upload file atau isi link external', 'bg-red-600');
+
+  let fileUrl = null;
+  let fileName = null;
+  let fileSize = null;
+
+  if (file) {
+    if (file.size > MAX_FILE_SIZE) {
+      return toast(`File terlalu besar (${(file.size/1024/1024).toFixed(1)} MB). Maks 2 MB. Gunakan opsi link external.`, 'bg-red-600');
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Mengunggah…';
+    document.getElementById('proofUploadProgress').classList.remove('hidden');
+    document.getElementById('proofUploadText').textContent = `Mengunggah ${file.name}…`;
+    setProofProgress(10);
+
+    try {
+      const ext = file.name.split('.').pop();
+      const uniqueName = `${activeRecord.id}_${Date.now()}.${ext}`;
+
+      setProofProgress(40);
+      fileUrl = await uploadProofFile(file, uniqueName);
+      fileName = file.name;
+      fileSize = file.size;
+
+      setProofProgress(90);
+
+    } catch (uploadErr) {
+      console.error('Upload error:', uploadErr);
+      document.getElementById('proofUploadProgress').classList.add('hidden');
+      btn.disabled = false;
+      btn.textContent = 'Kirim Bukti';
+      return toast('Gagal upload: ' + uploadErr.message, 'bg-red-600');
+    }
+  }
+
+  try {
+    document.getElementById('proofUploadText').textContent = 'Menyimpan ke database…';
+    setProofProgress(95);
+
+    const result = await api(`/api/records/${activeRecord.id}/finish`, {
+      method: 'POST',
+      body: JSON.stringify({ 
+        proof_text: text,
+        proof_file_name: fileName,
+        proof_file_url: fileUrl,
+        proof_file_size: fileSize,
+        proof_notes: notes || null,
+        proof_external_url: externalUrl || null
+      })
+    });
+
+    setProofProgress(100);
+
+    activeRecord = null;
+    if (activeTimer) { clearInterval(activeTimer); activeTimer = null; }
+    stopRadiusMonitor();
+    closeModal('modalBukti');
+    document.getElementById('proofText').value = '';
+    document.getElementById('proofFile').value = '';
+    document.getElementById('proofExternalUrl').value = '';
+    document.getElementById('proofNotes').value = '';
+    document.getElementById('proofWarning').classList.add('hidden');
+    document.getElementById('proofUploadProgress').classList.add('hidden');
+    setProofProgress(0);
+    await loadRecords();
+
+    toast(result.not_counted ? result.message : 'Bukti terkirim. Menunggu verifikasi atasan.', result.not_counted ? 'bg-red-600' : 'bg-emerald-700');
+    switchTab('emp-riwayat');
+  } catch (err) {
+    toast('' + err.message, 'bg-red-600');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Kirim Bukti';
+  }
+}
+
+function openEdit(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  editTargetId = id;
+  document.getElementById('editNote').innerHTML = `<strong>Catatan atasan:</strong> ${UI.escapeHtml(r.note || '-')}`;
+  document.getElementById('editDate').value = r.date;
+  document.getElementById('editStart').value = r.startTime;
+  document.getElementById('editDurasi').value = Math.max(1, Math.round(r.plannedHours));
+  document.getElementById('editReason').value = r.reason;
+  document.getElementById('editDesc').value = r.desc;
+  document.getElementById('editProof').value = r.proof || '';
+  document.getElementById('modalEdit').classList.remove('hidden');
+  document.getElementById('modalEdit').classList.add('flex');
+}
+
+async function submitRevision() {
+  const r = records.find(x => x.id === editTargetId);
+  if (!r) return;
+  const date = document.getElementById('editDate').value;
+  const start_time = document.getElementById('editStart').value;
+  const duration_hours = parseInt(document.getElementById('editDurasi').value);
+  const reason = document.getElementById('editReason').value;
+  const description = document.getElementById('editDesc').value.trim();
+  const proof = document.getElementById('editProof').value.trim();
+
+  if (!date || !start_time || !duration_hours || !description) {
+    return toast('Tanggal, jam, durasi, dan deskripsi wajib diisi', 'bg-red-600');
+  }
+  if (duration_hours < 1) return toast('Durasi minimal 1 jam', 'bg-red-600');
+
+  const btn = document.getElementById('btnSubmitRevision');
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Mengirim…';
+
+  try {
+    await api(`/api/records/${r.id}/revise`, {
+      method: 'POST',
+      body: JSON.stringify({ date, start_time, duration_hours, reason, description, proof })
+    });
+    closeModal('modalEdit');
+    await loadRecords();
+    toast('Pengajuan direvisi & dikirim ulang ke atasan', 'bg-emerald-600');
+  } catch (err) {
+    toast('' + err.message, 'bg-red-600');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+}
+
+function openEditProof(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  editProofTargetId = id;
+  const noteEl = document.getElementById('editProofNote');
+  if (r.verifyNote) {
+    noteEl.innerHTML = `<strong>Catatan atasan:</strong> ${UI.escapeHtml(r.verifyNote)}`;
+    noteEl.classList.remove('hidden');
+  } else {
+    noteEl.innerHTML = 'Unggah atau lengkapi bukti hasil kerja lembur Anda.';
+    noteEl.classList.remove('hidden');
+  }
+  document.getElementById('editProofText').value = r.proof || '';
+  document.getElementById('editProofExternalUrl').value = r.proofExternalUrl || '';
+  document.getElementById('editProofNotes').value = r.proofNotes || '';
+  document.getElementById('modalEditProof').classList.remove('hidden');
+  document.getElementById('modalEditProof').classList.add('flex');
+}
+async function submitProofRevision() {
+  const r = records.find(x => x.id === editProofTargetId);
+  if (!r) return;
+
+  const btn = document.getElementById('btnSubmitProofRevision');
+  const text = document.getElementById('editProofText').value.trim();
+  const file = document.getElementById('editProofFile').files[0];
+  const externalUrl = document.getElementById('editProofExternalUrl').value.trim();
+  const notes = document.getElementById('editProofNotes').value.trim();
+
+  if (!text) return toast('Deskripsi wajib diisi', 'bg-red-600');
+
+  let fileUrl = null;
+  let fileName = null;
+  let fileSize = null;
+
+  if (file) {
+    if (file.size > MAX_FILE_SIZE) {
+      return toast(`File terlalu besar (${(file.size/1024/1024).toFixed(1)} MB). Maks 2 MB.`, 'bg-red-600');
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Mengunggah…';
+
+    try {
+      const ext = file.name.split('.').pop();
+      const uniqueName = `${r.id}_rev_${Date.now()}.${ext}`;
+
+      fileUrl = await uploadProofFile(file, uniqueName);
+      fileName = file.name;
+      fileSize = file.size;
+
+    } catch (uploadErr) {
+      btn.disabled = false;
+      btn.textContent = 'Kirim Ulang';
+      return toast('Gagal upload: ' + uploadErr.message, 'bg-red-600');
+    }
+  }
+
+  try {
+    await api(`/api/records/${r.id}/upload-proof`, {
+      method: 'POST',
+      body: JSON.stringify({ 
+        proof_text: text,
+        proof_file_name: fileName,
+        proof_file_url: fileUrl,
+        proof_file_size: fileSize,
+        proof_notes: notes || null,
+        proof_external_url: externalUrl || null
+      })
+    });
+
+    closeModal('modalEditProof');
+    document.getElementById('editProofFile').value = '';
+    document.getElementById('editProofExternalUrl').value = '';
+    document.getElementById('editProofNotes').value = '';
+    await loadRecords();
+    toast('Bukti hasil kerja berhasil disimpan', 'bg-emerald-600');
+  } catch (err) {
+    toast('' + err.message, 'bg-red-600');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Kirim Ulang';
+  }
+}
+
+function startHeartbeatMonitor() {
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
+  heartbeatTimer = setInterval(async () => {
+    if (!activeRecord || activeRecord.status !== 'active') { stopHeartbeatMonitor(); return; }
+    try { await api(`/api/records/${activeRecord.id}/heartbeat`, { method: 'POST' }); } catch {}
+  }, 60000);
+}
+function stopHeartbeatMonitor() {
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+}
+async function confirmContinueOvertime() {
+  if (!activeRecord) return;
+  try {
+    await api(`/api/records/${activeRecord.id}/heartbeat`, { method: 'POST' });
+    activeRecord.lastHeartbeatAt = new Date().toISOString();
+    document.getElementById('resumePrompt').classList.add('hidden');
+    toast('Sesi lembur dilanjutkan', 'bg-emerald-700');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+function openExtendModal(isReminder = false, remainingMins = 0, endTimeLabel = '') {
+  if (!activeRecord) return;
+  const titleEl = document.getElementById('extendModalTitle');
+  const box = document.getElementById('extendCountdownBox');
+  if (isReminder) {
+    titleEl.textContent = '15 Menit Sebelum Selesai';
+    box.textContent = `Sisa waktu rencana sekitar ${remainingMins} menit (berakhir pukul ${endTimeLabel}). Jika tidak diperpanjang, sesi otomatis selesai pada jam tersebut.`;
+    box.classList.remove('hidden');
+  } else {
+    titleEl.textContent = 'Perpanjang Waktu Lembur';
+    box.classList.add('hidden');
+  }
+  document.getElementById('extendReason').value = '';
+  document.getElementById('modalExtend').classList.remove('hidden');
+  document.getElementById('modalExtend').classList.add('flex');
+}
+function dismissExtendModal() {
+  closeModal('modalExtend');
+}
+async function submitExtension() {
+  if (!activeRecord) return;
+  const additional_hours = parseInt(document.getElementById('extendHours').value, 10);
+  const reason = document.getElementById('extendReason').value.trim();
+  const btn = document.getElementById('btnSubmitExtend');
+  btn.disabled = true;
+  btn.textContent = 'Menyimpan…';
+  try {
+    await api(`/api/records/${activeRecord.id}/extend`, {
+      method: 'POST',
+      body: JSON.stringify({ additional_hours, reason })
+    });
+    remindedDeadlineKey = null;
+    closeModal('modalExtend');
+    await loadRecords();
+    toast(`Durasi lembur diperpanjang +${additional_hours} jam`, 'bg-emerald-700');
+  } catch (err) {
+    toast(err.message, 'bg-red-600');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Ajukan Perpanjangan';
+  }
+}
+
+async function finishWithoutProof() {
+  if (!activeRecord) return;
+  try {
+    const result = await api(`/api/records/${activeRecord.id}/finish`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    activeRecord = null;
+    if (activeTimer) { clearInterval(activeTimer); activeTimer = null; }
+    stopRadiusMonitor();
+    stopHeartbeatMonitor();
+    closeModal('modalBukti');
+    await loadRecords();
+    toast(result.not_counted ? result.message : 'Sesi selesai. Anda dapat mengunggah bukti kapan saja di menu Riwayat.', result.not_counted ? 'bg-red-600' : 'bg-emerald-700');
+    switchTab('emp-riwayat');
+  } catch (err) {
+    toast(err.message, 'bg-red-600');
+  }
+}
+
+function startLiveTimer() {
+  if (activeTimer) clearInterval(activeTimer);
+  const tick = () => {
+    if (!activeRecord) { clearInterval(activeTimer); activeTimer = null; return; }
+    const nowMs = Date.now();
+    const startMs = new Date(activeRecord.start).getTime();
+    const el = document.getElementById('activeDuration');
+    if (el) el.textContent = fmtDur(Math.max(0, nowMs - startMs));
+
+    const plannedEndMs = startMs + (activeRecord.plannedDuration || 3600000);
+    const remainingMs = plannedEndMs - nowMs;
+    const deadlineKey = `${activeRecord.id}:${plannedEndMs}`;
+
+    if (remainingMs <= 15 * 60 * 1000 && remainingMs > 0 && remindedDeadlineKey !== deadlineKey) {
+      remindedDeadlineKey = deadlineKey;
+      openExtendModal(true, Math.max(1, Math.ceil(remainingMs / 60000)), fmtTime(plannedEndMs));
+    } else if (remainingMs <= 0 && remindedDeadlineKey !== deadlineKey + ':ended') {
+      remindedDeadlineKey = deadlineKey + ':ended';
+      loadRecords().then(() => {
+        toast('Waktu lembur rencana selesai otomatis. Unggah bukti kapan saja di Riwayat.', 'bg-brand-600');
+      });
+    }
+  };
+  activeTimer = setInterval(tick, 1000);
+  tick();
+}
+
+function statusBadge(s) { return UI.badge(s); }
+
+function renderAll() {
+  renderEmpUpcoming();
+  renderEmpRecent();
+  renderEmpHistory();
+  renderActiveCard();
+}
+
+function renderActiveCard() {
+  const card = document.getElementById('activeCard');
+  if (activeRecord && activeRecord.status === 'active') {
+    card.classList.remove('hidden');
+    document.getElementById('activeStart').textContent = fmtTime(activeRecord.start);
+    const plannedEndMs = new Date(activeRecord.start).getTime() + (activeRecord.plannedDuration || 3600000);
+    document.getElementById('activePlan').textContent = `Target selesai ${fmtTime(plannedEndMs)} · ${activeRecord.plannedHours}j${activeRecord.extensionCount ? ` (+${activeRecord.extensionCount}x perpanjang)` : ''}`;
+    document.getElementById('activeLocation').textContent = activeRecord.location ? `${activeRecord.location.distance}m` : '-';
+    document.getElementById('activeSource').textContent = activeRecord.finalApproverId ? (activeRecord.source === 'manager' ? 'Ditugaskan' : 'Disetujui') : 'Menunggu approval';
+    const autoTag = document.getElementById('activeAutoTag');
+    if (activeRecord.autoStarted) autoTag.classList.remove('hidden');
+    else autoTag.classList.add('hidden');
+
+    const resumeEl = document.getElementById('resumePrompt');
+    const lastHb = activeRecord.lastHeartbeatAt ? new Date(activeRecord.lastHeartbeatAt).getTime() : new Date(activeRecord.start).getTime();
+    if (Date.now() - lastHb > 2 * 60 * 1000) resumeEl.classList.remove('hidden');
+    else resumeEl.classList.add('hidden');
+  } else {
+    card.classList.add('hidden');
+  }
+}
+
+function renderEmpUpcoming() {
+  const el = document.getElementById('upcomingList');
+  const now = Date.now();
+  const up = records.filter(r => r.status === 'approved' || r.status === 'pending');
+  document.getElementById('upcomingCount').textContent = up.length + ' jadwal';
+  if (up.length === 0) {
+    el.innerHTML = UI.emptyState('calendar', 'Belum ada jadwal lembur aktif', 'Pengajuan lembur Anda yang siap dimulai akan muncul di sini.');
+    return;
+  }
+  el.innerHTML = up.map(r => {
+    const dt = new Date(r.plannedStart);
+    const diff = dt.getTime() - now;
+    const isReady = diff <= 0 && diff >= -60000;
+    const isSoon = diff > 0 && diff < 3600000;
+    const canStartNow = diff < 3600000;
+    return `
+      <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+        <div class="w-11 h-11 rounded-xl ${isReady ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-slate-100 text-slate-800'} flex flex-col items-center justify-center shrink-0">
+          <p class="text-[11px] uppercase font-bold leading-none">${dt.toLocaleDateString('id-ID', {month:'short'})}</p>
+          <p class="text-base font-extrabold leading-tight tabular-nums">${dt.getDate()}</p>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <p class="font-bold text-slate-900 text-sm leading-snug">${UI.escapeHtml(r.reason)}</p>
+            ${UI.dayTag(r.isHoliday)}
+            ${r.status === 'pending' ? '<span class="tag !ml-0">Belum di-approve</span>' : ''}
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5"><span class="font-mono">${UI.escapeHtml(String(r.startTime || '').slice(0, 5))}</span> · ${r.plannedHours} jam · ${r.source === 'manager' ? 'Ditugaskan atasan' : 'Pengajuan sendiri'}</p>
+        </div>
+        <div class="w-full sm:w-auto shrink-0 flex items-center justify-end gap-2">
+          ${isReady ? `
+            <span class="badge tone-live">Waktunya mulai</span>
+            <button type="button" onclick="manualStart(${r.id})" class="btn btn-success btn-sm">Mulai</button>
+          ` : isSoon ? `
+            <span class="badge tone-wait">${Math.ceil(diff/60000)} mnt lagi</span>
+            <button type="button" onclick="manualStart(${r.id})" class="btn btn-primary btn-sm">Mulai</button>
+          ` : canStartNow ? `
+            <button type="button" onclick="manualStart(${r.id})" class="btn btn-primary btn-sm">Mulai</button>
+          ` : `
+            ${r.status === 'pending' ? '<span class="badge tone-wait">Menunggu approval</span>' : '<span class="badge tone-info">Terjadwal</span>'}
+          `}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderEmpRecent() {
+  const el = document.getElementById('empRecent');
+  const recent = records.slice(0, 4);
+  if (recent.length === 0) {
+    el.innerHTML = UI.emptyState('history', 'Belum ada aktivitas', 'Riwayat pengajuan lembur terbaru Anda tampil di sini.');
+    return;
+  }
+  el.innerHTML = recent.map(r => compactCard(r)).join('');
+}
+
+function renderEmpHistory() {
+  const el = document.getElementById('empHistory');
+  const q = (document.getElementById('histSearch')?.value || '').trim().toLowerCase();
+  const st = document.getElementById('histStatus')?.value || '';
+  const filtered = records.filter(r => {
+    if (st && r.status !== st) return false;
+    if (q && !(String(r.reason || '').toLowerCase().includes(q) || String(r.desc || '').toLowerCase().includes(q))) return false;
+    return true;
+  });
+  if (filtered.length === 0) {
+    el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200">${UI.emptyState('history', records.length ? 'Tidak ada data yang cocok' : 'Belum ada riwayat lembur', records.length ? 'Coba ubah kata kunci pencarian atau filter status.' : 'Ajukan lembur pertama Anda melalui tab Ajukan lembur.')}</div>`;
+    return;
+  }
+  el.innerHTML = filtered.map(r => fullCard(r)).join('');
+}
+
+function compactCard(r) {
+  return `
+    <div class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+      <div class="min-w-0">
+        <p class="text-sm font-semibold text-slate-900 truncate">${UI.escapeHtml(r.reason)}${UI.dayTag(r.isHoliday)}</p>
+        <p class="text-xs text-slate-500 mt-0.5">${fmtDate(r.date)} · <span class="font-mono">${UI.escapeHtml(r.startTime)}</span> · ${r.plannedHours} jam</p>
+      </div>
+      ${statusBadge(r.status)}
+    </div>`;
+}
+
+function fullCard(r) {
+  const canEdit = ['revision', 'rejected'].includes(r.status);
+  const canEditProof = r.status === 'proof_revision' || r.status === 'pending_verification';
+  const canCancelScheduled = ['pending', 'approved'].includes(r.status);
+  const canStart = ['approved', 'pending'].includes(r.status) && (new Date(r.plannedStart) - Date.now()) < 3600000;
+  const showRating = r.verifyRating != null;
+  const isNotCounted = r.status === 'cancelled' && r.cancelReason && r.cancelReason.includes('kurang dari');
+  const safeFileUrl = UI.safeUrl(r.proofUrl);
+  const safeExtUrl = UI.safeUrl(r.proofExternalUrl);
+
+  let approvalInfo = '';
+  if (r.status === 'pending' && r.approvalChain?.length > 0) {
+    if (r.directApproverId && !r.finalApproverId) {
+      approvalInfo = `<div class="note tone-live mt-3">Atasan langsung telah menyetujui · menunggu persetujuan akhir Manager.</div>`;
+    } else if (!r.directApproverId && r.approvalChain.length > 0) {
+      approvalInfo = `<div class="note tone-info mt-3">Menunggu persetujuan bertingkat (${r.approvalChain.length} tahap).</div>`;
+    }
+  }
+  if (r.status === 'approved' && r.jumpedIn) {
+    approvalInfo = `<div class="note tone-wait mt-3">Disetujui langsung oleh Manager (melewati tahap atasan langsung).</div>`;
+  }
+
+  const borderTone = canEdit ? 'border-l-4 border-l-orange-500' : canEditProof ? 'border-l-4 border-l-amber-500' : isNotCounted ? 'border-l-4 border-l-slate-400' : '';
+
+  return `
+    <article class="bg-white rounded-2xl border border-slate-200 ${borderTone} p-4 md:p-5">
+      <div class="flex items-start justify-between pb-3 mb-3 border-b border-slate-100 flex-wrap gap-2">
+        <div class="min-w-0">
+          <p class="font-bold text-slate-900 text-sm md:text-base">${fmtDate(r.date)} · <span class="font-mono">${UI.escapeHtml(r.startTime)}</span>${UI.dayTag(r.isHoliday)}</p>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Rencana ${r.plannedHours} jam · ${r.source === 'manager' ? 'Ditugaskan atasan' : 'Pengajuan sendiri'}${r.autoStarted ? ' · Mulai otomatis' : ''}
+          </p>
+        </div>
+        ${statusBadge(r.status)}
+      </div>
+
+      <dl class="kv">
+        <dt>Kategori</dt><dd class="font-medium">${UI.escapeHtml(r.reason)}</dd>
+        <dt>Rencana</dt><dd>${UI.escapeHtml(r.desc)}</dd>
+        ${r.actualHours > 0 ? `<dt>Durasi aktual</dt><dd class="font-mono font-semibold">${r.actualHours.toFixed(2)} jam</dd>` : ''}
+        ${r.proof ? `<dt>Hasil kerja</dt><dd>${UI.escapeHtml(r.proof)}</dd>` : ''}
+        ${r.proofNotes ? `<dt>Catatan bukti</dt><dd class="text-slate-600">${UI.escapeHtml(r.proofNotes)}</dd>` : ''}
+      </dl>
+
+      ${UI.approvalStepper(r)}
+
+      ${(safeFileUrl || safeExtUrl) ? `
+        <div class="flex flex-wrap gap-2 mt-3">
+          ${safeFileUrl ? `<a href="${safeFileUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${UI.icon('file')}<span>Lihat File Bukti</span></a>` : ''}
+          ${safeExtUrl ? `<a href="${safeExtUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${UI.icon('link')}<span>Buka Tautan Bukti</span></a>` : ''}
+        </div>
+      ` : ''}
+
+      ${isNotCounted ? `
+        <div class="note tone-neutral mt-3">
+          <p class="font-bold text-xs">Sesi Tidak Dihitung</p>
+          <p class="mt-0.5">${UI.escapeHtml(r.cancelReason)}</p>
+        </div>
+      ` : ''}
+      ${r.cancelReason && !isNotCounted ? `<div class="note tone-bad mt-3"><strong>Dibatalkan:</strong> ${UI.escapeHtml(r.cancelReason)}</div>` : ''}
+      ${approvalInfo}
+      ${r.autoEndedReason ? `<div class="note tone-info mt-3"><strong>Info sesi:</strong> ${UI.escapeHtml(r.autoEndedReason)}</div>` : ''}
+      ${r.note ? `<div class="note tone-wait mt-3"><strong>Catatan atasan:</strong> ${UI.escapeHtml(r.note)}</div>` : ''}
+      ${r.verifyNote && ['proof_revision', 'verify_rejected'].includes(r.status) ? `<div class="note tone-attn mt-3"><strong>Catatan verifikasi:</strong> ${UI.escapeHtml(r.verifyNote)}</div>` : ''}
+      ${showRating && r.status === 'completed' ? `
+        <div class="note tone-done mt-3 flex items-center justify-between flex-wrap gap-2">
+          <span><strong>Terverifikasi</strong>${r.verifiedBy ? ' · Level ' + UI.escapeHtml(r.verifiedBy) : ''}${r.verifyNote ? ' — ' + UI.escapeHtml(r.verifyNote) : ''}</span>
+          <span class="font-mono text-amber-600 font-bold" aria-label="Penilaian ${r.verifyRating} dari 5">${'★'.repeat(r.verifyRating)}${'☆'.repeat(5-r.verifyRating)}</span>
+        </div>
+      ` : ''}
+
+      ${(canEdit || canEditProof || canStart || canCancelScheduled) ? `
+        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-end gap-2">
+          ${canCancelScheduled ? `<button type="button" onclick="cancelRecord(${r.id})" class="btn btn-secondary btn-sm text-red-700 border-red-200 hover:bg-red-50">Batalkan</button>` : ''}
+          ${canEdit ? `<button type="button" onclick="openEdit(${r.id})" class="btn btn-primary btn-sm">Revisi &amp; Kirim Ulang</button>` : ''}
+          ${canEditProof ? `<button type="button" onclick="openEditProof(${r.id})" class="btn btn-primary btn-sm">${r.proof ? 'Perbarui Bukti' : 'Unggah Bukti'}</button>` : ''}
+          ${canStart ? `<button type="button" onclick="manualStart(${r.id})" class="btn btn-success btn-sm">Mulai Sesi Lembur</button>` : ''}
+        </div>
+      ` : ''}
+    </article>`;
+}
+
+switchTab('emp-dashboard');
+updateGPSUI();
+setTimeout(() => runGPSVerification('silent'), 800);
+setTimeout(() => updateStartTime(), 200);
+loadRecords();
+setInterval(loadRecords, 30000);
+</script>
+</body>
+</html>

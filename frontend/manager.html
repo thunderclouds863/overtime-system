@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Atasan — Sistem Lembur</title>
+<link rel="icon" type="image/png" href="logo-cimory.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/ui.js"></script>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+<header class="app-header flex items-center justify-between">
+  <div class="app-brand flex items-center gap-2.5 sm:gap-3 min-w-0">
+    <img src="logo-cimory.png" alt="Cimory" class="shrink-0">
+    <span class="app-role-pill sm:hidden">Atasan</span>
+    <span class="divider hidden sm:block"></span>
+    <div class="hidden sm:block">
+      <p class="app-title">Sistem Lembur</p>
+      <p class="app-role">Atasan</p>
+    </div>
+  </div>
+  <div class="flex items-center gap-2 md:gap-3">
+    
+    <div class="hidden md:block text-right leading-tight">
+      <p class="text-sm font-semibold text-slate-800" id="userName">-</p>
+      <p class="text-xs text-slate-500" id="userLevelLabel">-</p>
+    </div>
+    <div class="avatar" id="userAvatar" aria-hidden="true">–</div>
+    <button type="button" onclick="UI.openChangePasswordModal()" class="btn-quiet inline-flex items-center" title="Ubah kata sandi" aria-label="Ubah kata sandi"><span data-icon="key"></span><span class="hidden lg:inline">Ubah sandi</span></button>
+    <button type="button" onclick="logout()" class="btn-quiet inline-flex items-center" aria-label="Keluar"><span data-icon="logout"></span><span class="hidden sm:inline">Keluar</span></button>
+  </div>
+</header>
+
+<aside class="app-sidebar hidden md:flex flex-col">
+  <nav class="flex-1 px-3 pb-3 overflow-y-auto" aria-label="Menu utama">
+    <p class="nav-label">Menu</p>
+    <button type="button" onclick="switchTab('mgr-dashboard')" data-tab="mgr-dashboard" class="nav-item"><span data-icon="home"></span><span>Beranda</span></button>
+    <button type="button" onclick="switchTab('mgr-approval')" data-tab="mgr-approval" class="nav-item"><span data-icon="inbox"></span><span>Perlu review</span><span id="navBadgeApproval" class="count ml-auto hidden">0</span></button>
+    <button type="button" onclick="switchTab('mgr-verifikasi')" data-tab="mgr-verifikasi" class="nav-item"><span data-icon="check"></span><span>Verifikasi hasil</span><span id="navBadgeVerify" class="count ml-auto hidden">0</span></button>
+    <button type="button" onclick="switchTab('mgr-tugas')" data-tab="mgr-tugas" class="nav-item"><span data-icon="send"></span><span>Tugaskan lembur</span></button>
+    <button type="button" onclick="switchTab('mgr-monitor')" data-tab="mgr-monitor" class="nav-item"><span data-icon="list"></span><span>Monitoring tim</span></button>
+  </nav>
+  <div class="px-4 py-3 border-t border-slate-200">
+    <p class="text-xs text-slate-500">Masuk sebagai</p>
+    <p class="text-xs text-slate-800 font-semibold truncate mt-0.5" id="mgrEmail">-</p>
+    <p class="text-xs text-slate-500 mt-0.5" id="mgrLevel">-</p>
+  </div>
+</aside>
+
+<nav class="mobile-nav-bar md:hidden" aria-label="Menu utama">
+  <div class="flex items-stretch">
+    <button type="button" onclick="switchTab('mgr-dashboard')" data-mobile-tab="mgr-dashboard" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="home"></span><span>Beranda</span></button>
+    <button type="button" onclick="switchTab('mgr-approval')" data-mobile-tab="mgr-approval" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="inbox"></span><span>Review</span><span id="mobileBadgeApproval" class="count absolute top-1 left-[calc(50%+6px)] hidden">0</span></button>
+    <button type="button" onclick="switchTab('mgr-verifikasi')" data-mobile-tab="mgr-verifikasi" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="check"></span><span>Verifikasi</span><span id="mobileBadgeVerify" class="count absolute top-1 left-[calc(50%+6px)] hidden">0</span></button>
+    <button type="button" onclick="switchTab('mgr-tugas')" data-mobile-tab="mgr-tugas" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="send"></span><span>Tugaskan</span></button>
+    <button type="button" onclick="switchTab('mgr-monitor')" data-mobile-tab="mgr-monitor" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="list"></span><span>Monitor</span></button>
+  </div>
+</nav>
+
+<main class="md:ml-60 pt-[76px] md:pt-[88px] pb-24 md:pb-8 px-3 md:px-8 max-w-[1400px]">
+  <section id="tab-mgr-dashboard" class="tab-content space-y-5">
+    <div><h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display">Ringkasan Tim</h1><p class="text-xs md:text-sm text-slate-500 mt-0.5">Status sesi lembur dan antrean persetujuan anggota tim</p></div>
+    <dl class="stats grid-cols-2 md:grid-cols-4">
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#13a05e"></span>Sedang lembur</dt><dd id="mgrStatActive">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#e0a000"></span>Menunggu review</dt><dd id="mgrStatPending">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#ee6a10"></span>Perlu verifikasi</dt><dd id="mgrStatVerify">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#2b3d93"></span>Jam selesai bulan ini</dt><dd id="mgrStatHours">0</dd></div>
+    </dl>
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-bold text-slate-900 text-sm md:text-base">Aktivitas Tim Terbaru</h2>
+        <button type="button" onclick="switchTab('mgr-monitor')" class="text-xs font-semibold text-brand-600 hover:text-brand-800">Monitoring lengkap</button>
+      </div>
+      <div id="mgrRecent" class="row-list"><div class="text-center py-8 text-slate-400 text-sm">Memuat…</div></div>
+    </div>
+  </section>
+
+  <section id="tab-mgr-tugas" class="tab-content hidden space-y-4">
+    <div><h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display">Tugaskan Lembur</h1><p class="text-xs md:text-sm text-slate-500 mt-0.5">Buat jadwal lembur langsung untuk anggota tim di bawah supervisi Anda</p></div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 md:p-6 max-w-3xl">
+      <div class="note tone-info mb-5">Penugasan dari atasan langsung berstatus disetujui dan anggota tim menerima pemberitahuan email otomatis.</div>
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="md:col-span-2"><label for="mgrEmp" class="block text-xs font-semibold text-slate-700">Anggota tim <span class="text-red-600">*</span></label><select id="mgrEmp" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white"><option value="">— Pilih anggota tim —</option></select></div>
+        <div><label for="mgrDate" class="block text-xs font-semibold text-slate-700">Tanggal <span class="text-red-600">*</span></label><input type="date" id="mgrDate" onchange="updateMgrStartTime()" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white"></div>
+        <div><label class="block text-xs font-semibold text-slate-700">Jenis hari</label><div id="mgrJenisHari" class="w-full mt-1.5 border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 text-slate-600">Pilih tanggal</div></div>
+        <div><label for="mgrStart" class="block text-xs font-semibold text-slate-700">Jam mulai (otomatis)</label><input type="time" id="mgrStart" readonly class="w-full mt-1.5 border border-slate-200 rounded-xl px-3 py-2.5 text-sm bg-slate-50 text-slate-600 font-mono cursor-not-allowed"></div>
+        <div><label for="mgrDurasi" class="block text-xs font-semibold text-slate-700">Durasi rencana (jam) <span class="text-red-600">*</span></label><input type="number" id="mgrDurasi" min="1" max="24" value="2" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white"></div>
+        <div class="md:col-span-2"><label for="mgrReason" class="block text-xs font-semibold text-slate-700">Kategori <span class="text-red-600">*</span></label><select id="mgrReason" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white"><option>Target proyek</option><option>Pekerjaan mendesak</option><option>Closing bulanan</option><option>Maintenance sistem</option></select></div>
+        <div class="md:col-span-2"><label for="mgrDesc" class="block text-xs font-semibold text-slate-700">Instruksi kerja <span class="text-red-600">*</span></label><textarea id="mgrDesc" rows="3" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white" placeholder="Jelaskan rincian tugas yang harus diselesaikan..."></textarea></div>
+      </div>
+      <button type="button" onclick="submitAssignment()" class="btn btn-primary btn-block mt-5">Kirim Penugasan</button>
+    </div>
+  </section>
+
+  <section id="tab-mgr-approval" class="tab-content hidden space-y-4">
+    <div><h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display">Perlu Review</h1><p class="text-xs md:text-sm text-slate-500 mt-0.5">Keputusan persetujuan pengajuan lembur anggota tim</p></div>
+    <dl class="stats grid-cols-2 md:grid-cols-4">
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#13a05e"></span>Sedang aktif</dt><dd id="mgrStatActive2">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#e0a000"></span>Menunggu</dt><dd id="mgrStatPending2">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#ee6a10"></span>Verifikasi</dt><dd id="mgrStatVerify2">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#d71f26"></span>Revisi / ditolak</dt><dd id="mgrStatRevision">0</dd></div>
+    </dl>
+    <div id="approvalList" class="space-y-3"><div class="text-center py-8 text-slate-400 text-sm">Tidak ada pengajuan menunggu</div></div>
+  </section>
+
+  <section id="tab-mgr-verifikasi" class="tab-content hidden space-y-4">
+    <div><h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display">Verifikasi Hasil Kerja</h1><p class="text-xs md:text-sm text-slate-500 mt-0.5">Periksa bukti penyelesaian lembur dan beri penilaian hasil kerja</p></div>
+    <div id="verifyList" class="space-y-3"><div class="text-center py-8 text-slate-400 text-sm">Tidak ada lembur yang perlu diverifikasi</div></div>
+  </section>
+
+  <section id="tab-mgr-monitor" class="tab-content hidden space-y-4">
+    <div><h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display">Monitoring Tim</h1><p class="text-xs md:text-sm text-slate-500 mt-0.5">Rekam jejak seluruh pengajuan dan pelaksanaan lembur anggota tim</p></div>
+    <div class="bg-white rounded-2xl border border-slate-200 p-3.5 md:p-4">
+      <div class="grid sm:grid-cols-3 gap-2.5">
+        <div class="search-wrap sm:col-span-2">
+          <span data-icon="search"></span>
+          <input type="search" id="monSearch" oninput="renderMonitorTable()" placeholder="Cari nama karyawan atau kategori…" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs md:text-sm bg-white">
+        </div>
+        <select id="monStatus" onchange="renderMonitorTable()" aria-label="Filter status monitoring" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs md:text-sm bg-white">
+          <option value="">Semua status</option>
+          <option value="pending">Menunggu approval</option>
+          <option value="approved">Disetujui</option>
+          <option value="active">Sedang berjalan</option>
+          <option value="pending_verification">Menunggu verifikasi</option>
+          <option value="completed">Selesai</option>
+          <option value="revision">Perlu revisi</option>
+          <option value="proof_revision">Revisi bukti</option>
+          <option value="rejected">Ditolak</option>
+          <option value="cancelled">Dibatalkan</option>
+        </select>
+      </div>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <div id="monitorMobileList" class="md:hidden divide-y divide-slate-100"></div>
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
+            <tr>
+              <th class="text-left px-3 md:px-4 py-3 font-bold">Karyawan</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold hidden lg:table-cell">Level</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold">Tanggal</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold hidden xl:table-cell">Jam</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold hidden lg:table-cell">Durasi</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold">Status</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="monitorTable" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="modalReview" class="fixed inset-0 bg-slate-900/50 modal-overlay hidden items-end md:items-center justify-center z-50 p-0 md:p-4">
+  <div class="bg-white rounded-t-3xl md:rounded-3xl shadow-2xl max-w-lg w-full p-5 sm:p-6 modal-in max-h-[90vh] overflow-y-auto">
+    <div class="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4 md:hidden"></div>
+    <div class="flex items-start justify-between mb-4">
+      <div><p class="text-xs font-semibold text-brand-600">Keputusan Persetujuan</p><h3 class="font-extrabold text-slate-900 text-lg">Review Pengajuan Lembur</h3></div>
+      <button type="button" onclick="closeModal('modalReview')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">×</button>
+    </div>
+    <div id="reviewContent" class="space-y-3 text-sm"></div>
+    <label for="reviewNote" class="block text-xs font-semibold text-slate-700 mt-4">Catatan atasan</label>
+    <textarea id="reviewNote" rows="2" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white" placeholder="Wajib diisi bila meminta revisi atau menolak pengajuan"></textarea>
+    <div id="reviewActions" class="flex flex-col-reverse sm:grid sm:grid-cols-3 gap-2 mt-5"></div>
+  </div>
+</div>
+
+<div id="modalVerify" class="fixed inset-0 bg-slate-900/50 modal-overlay hidden items-end md:items-center justify-center z-50 p-0 md:p-4">
+  <div class="bg-white rounded-t-3xl md:rounded-3xl shadow-2xl max-w-lg w-full p-5 sm:p-6 modal-in max-h-[90vh] overflow-y-auto">
+    <div class="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4 md:hidden"></div>
+    <div class="flex items-start justify-between mb-4">
+      <div><p class="text-xs font-semibold text-amber-700">Pemeriksaan Hasil</p><h3 class="font-extrabold text-slate-900 text-lg">Verifikasi Hasil Lembur</h3></div>
+      <button type="button" onclick="closeModal('modalVerify')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">×</button>
+    </div>
+    <div id="verifyContent" class="space-y-3 text-sm"></div>
+    <div class="mt-4 bg-slate-50 rounded-xl p-4 border border-slate-200">
+      <label class="block text-xs font-semibold text-slate-700">Penilaian hasil kerja</label>
+      <div class="flex gap-1.5 mt-2" id="ratingStars" role="radiogroup" aria-label="Penilaian bintang 1 sampai 5">
+        <button type="button" onclick="setRating(1)" data-star="1" aria-label="1 bintang" class="star-btn text-2xl px-1 transition">☆</button>
+        <button type="button" onclick="setRating(2)" data-star="2" aria-label="2 bintang" class="star-btn text-2xl px-1 transition">☆</button>
+        <button type="button" onclick="setRating(3)" data-star="3" aria-label="3 bintang" class="star-btn text-2xl px-1 transition">☆</button>
+        <button type="button" onclick="setRating(4)" data-star="4" aria-label="4 bintang" class="star-btn text-2xl px-1 transition">☆</button>
+        <button type="button" onclick="setRating(5)" data-star="5" aria-label="5 bintang" class="star-btn text-2xl px-1 transition">☆</button>
+      </div>
+      <p class="text-xs text-slate-500 mt-1">Pilih 1–5 bintang sebelum menyetujui hasil lembur.</p>
+    </div>
+    <label for="verifyNote" class="block text-xs font-semibold text-slate-700 mt-4">Catatan verifikasi</label>
+    <textarea id="verifyNote" rows="2" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white" placeholder="Wajib diisi bila meminta revisi bukti atau menolak hasil"></textarea>
+    <div class="flex flex-col-reverse sm:grid sm:grid-cols-3 gap-2 mt-5">
+      <button type="button" onclick="verifyReject()" class="btn btn-secondary text-red-700 border-red-200 hover:bg-red-50">Tolak</button>
+      <button type="button" onclick="verifyRevision()" class="btn btn-secondary text-amber-800 border-amber-200 hover:bg-amber-50">Minta Revisi</button>
+      <button type="button" onclick="verifyApprove()" class="btn btn-success">Setujui Hasil</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="fixed bottom-24 md:bottom-6 left-4 sm:left-auto right-4 md:right-6 bg-ink-900 text-white px-4 py-3 rounded-2xl text-sm hidden z-[60] shadow-2xl modal-in sm:max-w-xs"></div>
+
+<script>
+const API_URL = UI.apiUrl();
+const token = localStorage.getItem('token');
+let currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+
+if (!token || !currentUser || (currentUser.role !== 'manager' && currentUser.role !== 'admin')) {
+  window.location.href = 'index.html';
+}
+
+let records = [];
+let employees = [];
+let reviewTargetId = null;
+let verifyTargetId = null;
+let currentRating = 0;
+
+function levelNum(level) { if (!level) return 0; const m = String(level).match(/^(\d+)/); return m ? parseInt(m[1]) : 0; }
+function isHoliday(dateStr) { const d = new Date(dateStr + 'T00:00:00'); const day = d.getDay(); return day === 0 || day === 6; }
+
+async function api(path, opts = {}) {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`, ...(opts.headers || {}) }
+  });
+  if (res.status === 401) { logout(); return; }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request gagal');
+  return data;
+}
+
+function toast(msg, color = 'bg-ink-900') {
+  const t = document.getElementById('toast');
+  t.className = `fixed bottom-24 md:bottom-6 left-4 sm:left-auto right-4 md:right-6 ${color} text-white px-4 py-3 rounded-2xl text-sm z-[60] shadow-2xl modal-in sm:max-w-xs`;
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.add('hidden'), 3500);
+}
+
+function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
+function fmtTime(d) { return new Date(d).toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit'}); }
+function fmtDate(d) { return new Date(d).toLocaleDateString('id-ID', {day:'2-digit',month:'short',year:'numeric'}); }
+function fmtDurShort(ms) { if (!ms) return '-'; const h = Math.floor(ms/3600000), m = Math.floor((ms%3600000)/60000); return `${h}j ${m}m`; }
+function fmtFileSize(bytes) { if (!bytes) return ''; if (bytes < 1024) return bytes + ' B'; if (bytes < 1024*1024) return (bytes/1024).toFixed(0) + ' KB'; return (bytes/1024/1024).toFixed(1) + ' MB'; }
+
+document.getElementById('userName').textContent = currentUser.full_name;
+document.getElementById('mgrEmail').textContent = currentUser.email;
+document.getElementById('mgrLevel').textContent = currentUser.jabatan || 'Atasan';
+document.getElementById('userLevelLabel').textContent = currentUser.jabatan || 'Atasan';
+document.getElementById('userAvatar').textContent = currentUser.full_name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+
+async function ensureUserLevel() {
+  if (currentUser.level && currentUser.jabatan) return;
+  try {
+    const me = await api('/api/auth/me');
+    currentUser.level = me.level;
+    currentUser.jabatan = me.jabatan;
+    localStorage.setItem('user', JSON.stringify(currentUser));
+    document.getElementById('userLevelLabel').textContent = me.jabatan || 'Atasan';
+    document.getElementById('mgrLevel').textContent = me.jabatan || 'Atasan';
+  } catch (err) { console.warn('Gagal ambil level:', err); }
+}
+
+const today = new Date();
+document.getElementById('mgrDate').valueAsDate = today;
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(e => e.classList.add('hidden'));
+  document.getElementById('tab-' + tab)?.classList.remove('hidden');
+  document.querySelectorAll('[data-tab],[data-mobile-tab]').forEach(e => {
+    const on = (e.dataset.tab || e.dataset.mobileTab) === tab;
+    e.classList.toggle('active', on);
+    if (on) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current');
+  });
+  window.scrollTo({ top: 0 });
+}
+
+async function loadRecords() {
+  try {
+    const raw = await api('/api/records');
+    records = raw.map(r => ({
+      id: r.id, employee: r.employee_name, employeeLevel: r.employee_level || '-',
+      date: r.date, startTime: r.start_time, plannedStart: r.planned_start,
+      plannedHours: parseFloat(r.planned_hours || 0), plannedDuration: (parseFloat(r.planned_hours || 0)) * 3600000,
+      actualHours: parseFloat(r.actual_hours || 0), reason: r.reason, desc: r.description,
+      source: r.source, status: r.status, isHoliday: r.is_holiday,
+      approvalChain: r.approval_chain || [], approvalProgress: r.approval_progress || 0,
+      directApproverId: r.direct_approver_id, directApprovalAt: r.direct_approval_at,
+      finalApproverId: r.final_approver_id, finalApprovalAt: r.final_approval_at, jumpedIn: r.jumped_in,
+      isDirectAndFinal: r.is_direct_and_final, start: r.actual_start, end: r.actual_end, duration: (parseFloat(r.actual_hours || 0)) * 3600000,
+      autoStarted: r.auto_started, proof: r.proof_text, proofFile: r.proof_file_name,
+      proofUrl: r.proof_file_url, proofExternalUrl: r.proof_external_url,
+      proofNotes: r.proof_notes, proofSize: r.proof_file_size, proofAt: r.proof_uploaded_at,
+      note: r.approval_note, verifyNote: r.verify_note, verifyRating: r.verify_rating,
+      verifiedBy: r.verified_by_level, verifyRevisionCount: r.proof_revision_count, revisionCount: r.revision_count
+    }));
+    renderAll();
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+async function loadEmployees() {
+  try {
+    employees = await api('/api/records/employees/list');
+    const sel = document.getElementById('mgrEmp');
+    if (employees.length === 0) { sel.innerHTML = '<option value="">— Tidak ada bawahan —</option>'; return; }
+    sel.innerHTML = '<option value="">— Pilih anggota tim —</option>' +
+      employees.map(e => `<option value="${e.id}|${e.full_name}">${e.full_name} (${e.level || '-'}) — ${e.jabatan || '-'}</option>`).join('');
+  } catch (err) { console.error(err); document.getElementById('mgrEmp').innerHTML = '<option value="">Gagal load bawahan</option>'; }
+}
+
+function updateMgrStartTime() {
+  const dateStr = document.getElementById('mgrDate').value;
+  if (!dateStr) return;
+  const d = new Date(dateStr + 'T00:00:00');
+  const day = d.getDay();
+  const holiday = day === 0 || day === 6;
+  const startTime = holiday ? '08:00' : (day === 5 ? '17:30' : '17:00');
+  document.getElementById('mgrStart').value = startTime;
+  document.getElementById('mgrJenisHari').innerHTML = holiday ? '<span class="text-amber-800 font-semibold">Hari Libur · mulai 08:00</span>' : `<span class="text-brand-700 font-semibold">${day === 5 ? 'Hari Jumat' : 'Hari Kerja'} · mulai ${startTime}</span>`;
+  document.getElementById('mgrJenisHari').className = holiday ? 'w-full mt-1.5 border border-amber-200 rounded-xl px-3 py-2.5 text-sm bg-amber-50' : 'w-full mt-1.5 border border-brand-200 rounded-xl px-3 py-2.5 text-sm bg-brand-50';
+}
+
+async function submitAssignment() {
+  const empValue = document.getElementById('mgrEmp').value;
+  const date = document.getElementById('mgrDate').value;
+  const durasi = parseInt(document.getElementById('mgrDurasi').value);
+  const start = document.getElementById('mgrStart').value;
+  const reason = document.getElementById('mgrReason').value;
+  const desc = document.getElementById('mgrDesc').value.trim();
+  if (!empValue || !date || !desc) return toast('Lengkapi semua field *', 'bg-red-600');
+  if (durasi < 1) return toast('Durasi minimal 1 jam', 'bg-red-600');
+  const [empId, empName] = empValue.split('|');
+  try {
+    await api('/api/records', { method: 'POST', body: JSON.stringify({ date, start_time: start, duration_hours: durasi, reason, description: desc, employee_id: parseInt(empId), employee_name: empName }) });
+    document.getElementById('mgrEmp').value = '';
+    document.getElementById('mgrDate').value = '';
+    document.getElementById('mgrDesc').value = '';
+    document.getElementById('mgrDurasi').value = 2;
+    document.getElementById('mgrStart').value = '';
+    document.getElementById('mgrJenisHari').textContent = 'Pilih tanggal';
+    toast('Lembur ditugaskan', 'bg-emerald-600');
+    await loadRecords();
+    switchTab('mgr-monitor');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+function renderAll() { renderStats(); renderRecent(); renderApprovalList(); renderVerifyList(); renderMonitorTable(); renderNavBadges(); }
+
+function needsLateOrPendingApproval(r) {
+  return r.status === 'pending' || (['active', 'pending_verification'].includes(r.status) && !r.finalApproverId);
+}
+
+function renderNavBadges() {
+  const pending = records.filter(needsLateOrPendingApproval).length;
+  const verify = records.filter(r => r.status === 'pending_verification').length;
+  const bA = document.getElementById('navBadgeApproval');
+  const bV = document.getElementById('navBadgeVerify');
+  const bMA = document.getElementById('mobileBadgeApproval');
+  const bMV = document.getElementById('mobileBadgeVerify');
+  if (pending > 0) { bA.textContent = pending; bA.classList.remove('hidden'); bMA.textContent = pending; bMA.classList.remove('hidden'); } else { bA.classList.add('hidden'); bMA.classList.add('hidden'); }
+  if (verify > 0) { bV.textContent = verify; bV.classList.remove('hidden'); bMV.textContent = verify; bMV.classList.remove('hidden'); } else { bV.classList.add('hidden'); bMV.classList.add('hidden'); }
+}
+
+function renderStats() {
+  const active = records.filter(r => r.status === 'active').length;
+  const pending = records.filter(needsLateOrPendingApproval).length;
+  const verify = records.filter(r => r.status === 'pending_verification').length;
+  const revision = records.filter(r => ['revision','rejected','proof_revision','verify_rejected'].includes(r.status)).length;
+  const hours = records.filter(r => r.status === 'completed').reduce((s, r) => s + (r.duration || 0), 0) / 3600000;
+  document.getElementById('mgrStatActive').textContent = active;
+  document.getElementById('mgrStatPending').textContent = pending;
+  document.getElementById('mgrStatVerify').textContent = verify;
+  document.getElementById('mgrStatHours').innerHTML = `${hours.toFixed(1)}<span class="text-sm opacity-80 ml-0.5">j</span>`;
+  document.getElementById('mgrStatActive2').textContent = active;
+  document.getElementById('mgrStatPending2').textContent = pending;
+  document.getElementById('mgrStatVerify2').textContent = verify;
+  document.getElementById('mgrStatRevision').textContent = revision;
+}
+
+function renderRecent() {
+  const el = document.getElementById('mgrRecent');
+  const recent = records.slice(0, 8);
+  if (recent.length === 0) { el.innerHTML = UI.emptyState('history', 'Belum ada aktivitas', 'Pengajuan lembur dari anggota tim akan tampil di sini.'); return; }
+  el.innerHTML = recent.map(r => `
+    <div class="py-3 first:pt-0 last:pb-0">
+      <div class="flex items-start justify-between gap-2">
+        <p class="text-sm font-semibold text-slate-900 leading-snug">${UI.escapeHtml(r.employee)}${UI.dayTag(r.isHoliday)}</p>
+        <div class="shrink-0">${statusBadge(r.status)}</div>
+      </div>
+      <p class="text-xs text-slate-600 mt-0.5 leading-snug">${UI.escapeHtml(r.reason)}</p>
+      <p class="text-xs text-slate-400 mt-1">${fmtDate(r.date)} · <span class="font-mono">${UI.escapeHtml(String(r.startTime || '').slice(0, 5))}</span> · ${r.plannedHours} jam</p>
+    </div>
+  `).join('');
+}
+
+function statusBadge(s) { return UI.badge(s); }
+
+function renderApprovalList() {
+  const el = document.getElementById('approvalList');
+  const need = records.filter(r => needsLateOrPendingApproval(r) || ['rejected','revision'].includes(r.status));
+  if (need.length === 0) { el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200">${UI.emptyState('inbox', 'Antrean review kosong', 'Semua pengajuan lembur tim sudah diproses.')}</div>`; return; }
+  el.innerHTML = need.map(r => {
+    const chainLen = r.approvalChain.length;
+    const hasDirect = !!r.directApproverId;
+    const hasFinal = !!r.finalApproverId;
+    const isDirectAndFinal = r.isDirectAndFinal === true;
+    const canReview = needsLateOrPendingApproval(r);
+    
+    let approvalStatus = '';
+    if (canReview) {
+      if (r.status !== 'pending') {
+        approvalStatus = `<div class="note tone-wait mt-3">Lembur sudah ${r.status === 'active' ? 'berjalan' : 'selesai'} · persetujuan susulan tetap dapat diberikan.</div>`;
+      } else if (isDirectAndFinal) {
+        approvalStatus = `<div class="note tone-info mt-3">Anda atasan langsung sekaligus pemberi persetujuan akhir (1 tahap).</div>`;
+      } else if (hasDirect && !hasFinal) {
+        approvalStatus = `<div class="note tone-live mt-3">Atasan langsung telah menyetujui · menunggu persetujuan akhir Anda.</div>`;
+      } else if (!hasDirect && chainLen > 0) {
+        approvalStatus = `<div class="note tone-info mt-3">Persetujuan bertingkat (${chainLen} tahap).</div>`;
+      }
+    }
+    return `
+    <article class="bg-white rounded-2xl border border-slate-200 ${canReview ? 'border-l-4 border-l-amber-500' : ''} p-4 md:p-5">
+      <div class="flex items-start justify-between pb-3 mb-3 border-b border-slate-100 flex-wrap gap-2">
+        <div class="min-w-0">
+          <p class="font-bold text-slate-900 text-sm md:text-base">${UI.escapeHtml(r.employee)} <span class="tag">Level ${UI.escapeHtml(r.employeeLevel)}</span>${UI.dayTag(r.isHoliday)}</p>
+          <p class="text-xs text-slate-500 mt-0.5">${fmtDate(r.date)} · <span class="font-mono">${UI.escapeHtml(r.startTime)}</span> · Rencana ${r.plannedHours} jam</p>
+        </div>
+        ${statusBadge(r.status)}
+      </div>
+      <dl class="kv">
+        <dt>Kategori</dt><dd class="font-medium">${UI.escapeHtml(r.reason)}</dd>
+        <dt>Rencana</dt><dd>${UI.escapeHtml(r.desc)}</dd>
+        ${r.revisionCount > 0 ? `<dt>Riwayat</dt><dd class="text-amber-700 font-semibold">Revisi ke-${r.revisionCount}</dd>` : ''}
+      </dl>
+      ${UI.approvalStepper(r)}
+      ${approvalStatus}
+      <div class="mt-4 pt-3 border-t border-slate-100 flex justify-end">
+        ${canReview
+          ? `<button type="button" onclick="openReview(${r.id})" class="btn btn-primary btn-sm">Tinjau &amp; Putuskan</button>`
+          : `<button type="button" onclick="reopenRecord(${r.id})" class="btn btn-secondary btn-sm">Buka Kembali Pengajuan</button>`}
+      </div>
+    </article>
+  `}).join('');
+}
+
+function openReview(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  reviewTargetId = id;
+  
+  const userLevel = levelNum(currentUser.level);
+  const chain = r.approvalChain || [];
+  const firstInChain = chain[0];
+  const isDirectApprover = (firstInChain === currentUser.id);
+  const directDone = !!r.directApproverId;
+  const finalDone = !!r.finalApproverId;
+  
+  let approvalInfo = '';
+  let buttonConfig = '';
+  const rejectBtn = `<button type="button" onclick="doReject()" class="btn btn-secondary text-red-700 border-red-200 hover:bg-red-50">Tolak</button>`;
+  const revBtn = `<button type="button" onclick="doRevision()" class="btn btn-secondary text-amber-800 border-amber-200 hover:bg-amber-50">Minta Revisi</button>`;
+  
+  if (finalDone) {
+    approvalInfo = `<div class="note tone-live"><strong>Sudah disetujui penuh.</strong></div>`;
+    buttonConfig = `<button type="button" disabled class="btn btn-secondary col-span-3">Sudah disetujui</button>`;
+  } 
+  else if (isDirectApprover) {
+    if (userLevel >= 4) {
+      if (directDone) {
+        approvalInfo = `<div class="note tone-live"><strong>Anda sudah menyetujui pengajuan ini.</strong></div>`;
+        buttonConfig = `<button type="button" disabled class="btn btn-secondary col-span-3">Sudah disetujui</button>`;
+      } else {
+        approvalInfo = `<div class="note tone-live">Anda <strong>atasan langsung</strong> ${r.employee} dengan level <strong>4+</strong>. Persetujuan Anda bersifat <strong>final</strong>.</div>`;
+        buttonConfig = `${rejectBtn}${revBtn}<button type="button" onclick="doApproveFinal()" class="btn btn-success">Setujui</button>`;
+      }
+    } else {
+      if (directDone) {
+        approvalInfo = `<div class="note tone-live"><strong>Anda sudah menyetujui.</strong> Menunggu persetujuan akhir Manager.</div>`;
+        buttonConfig = `<button type="button" disabled class="btn btn-secondary col-span-3">Sudah disetujui</button>`;
+      } else {
+        approvalInfo = `<div class="note tone-info">Anda <strong>atasan langsung</strong> ${r.employee}. Setelah disetujui, pengajuan diteruskan ke Manager (level 4+).</div>`;
+        buttonConfig = `${rejectBtn}${revBtn}<button type="button" onclick="doApproveDirect()" class="btn btn-success">Setujui</button>`;
+      }
+    }
+  }
+  else {
+    if (userLevel >= 4) {
+      if (directDone) {
+        approvalInfo = `<div class="note tone-live"><strong>Atasan langsung telah menyetujui.</strong> Giliran Anda memberikan persetujuan akhir.</div>`;
+        buttonConfig = `${rejectBtn}${revBtn}<button type="button" onclick="doApproveFinal()" class="btn btn-success">Setujui Akhir</button>`;
+      } else {
+        approvalInfo = `<div class="note tone-wait"><strong>Atasan langsung belum meninjau.</strong> Anda dapat mengambil alih (jump-in) untuk langsung menyetujui.</div>`;
+        buttonConfig = `${rejectBtn}${revBtn}<button type="button" onclick="doApproveFinal()" class="btn btn-primary">Jump-In Setujui</button>`;
+      }
+    }
+    else if (userLevel >= 3) {
+      approvalInfo = `<div class="note tone-neutral">Anda bukan atasan langsung ${r.employee}. Menunggu atasan langsung terkait.</div>`;
+      buttonConfig = `<button type="button" disabled class="btn btn-secondary col-span-3">Menunggu atasan langsung</button>`;
+    }
+    else {
+      approvalInfo = `<div class="note tone-bad">Level akun Anda (${currentUser.level}) belum memenuhi syarat persetujuan (minimal level 3).</div>`;
+      buttonConfig = `<button type="button" disabled class="btn btn-secondary col-span-3">Tidak memiliki wewenang</button>`;
+    }
+  }
+  
+  document.getElementById('reviewContent').innerHTML = `
+    <dl class="kv bg-slate-50 rounded-xl p-4 border border-slate-200">
+      <dt>Karyawan</dt><dd class="font-bold">${UI.escapeHtml(r.employee)} <span class="tag">Level ${UI.escapeHtml(r.employeeLevel)}</span></dd>
+      <dt>Tanggal</dt><dd class="font-semibold">${fmtDate(r.date)}${UI.dayTag(r.isHoliday)}</dd>
+      <dt>Waktu</dt><dd class="font-mono font-semibold">${UI.escapeHtml(r.startTime)} · ${r.plannedHours} jam</dd>
+      <dt>Sumber</dt><dd>${r.source === 'manager' ? 'Ditugaskan atasan' : 'Pengajuan karyawan'}</dd>
+      <dt>Kategori</dt><dd>${UI.escapeHtml(r.reason)}</dd>
+      <dt>Rencana</dt><dd>${UI.escapeHtml(r.desc)}</dd>
+    </dl>
+    ${approvalInfo}
+    ${r.note ? `<div class="note tone-wait"><strong>Catatan sebelumnya:</strong> ${UI.escapeHtml(r.note)}</div>` : ''}
+  `;
+  
+  document.getElementById('reviewNote').value = '';
+  document.getElementById('reviewActions').innerHTML = buttonConfig;
+  document.getElementById('modalReview').classList.remove('hidden');
+  document.getElementById('modalReview').classList.add('flex');
+}
+
+async function doApproveDirect() {
+  try {
+    await api(`/api/approval/${reviewTargetId}/approve-direct`, { method: 'POST', body: JSON.stringify({ note: document.getElementById('reviewNote').value.trim() || null }) });
+    closeModal('modalReview'); await loadRecords();
+    toast('Disetujui. Diteruskan ke Manager untuk persetujuan akhir.', 'bg-emerald-700');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+async function doApproveFinal() {
+  try {
+    const result = await api(`/api/approval/${reviewTargetId}/approve-final`, { method: 'POST', body: JSON.stringify({ note: document.getElementById('reviewNote').value.trim() || null }) });
+    closeModal('modalReview'); await loadRecords();
+    toast(result.jumped_in ? 'Persetujuan langsung (jump-in) berhasil.' : 'Persetujuan akhir berhasil.', 'bg-emerald-700');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+async function doReject() {
+  const note = document.getElementById('reviewNote').value.trim();
+  if (!note) return toast('Catatan wajib diisi', 'bg-red-600');
+  try {
+    await api(`/api/approval/${reviewTargetId}/reject`, { method: 'POST', body: JSON.stringify({ note }) });
+    closeModal('modalReview'); await loadRecords();
+    toast('Pengajuan ditolak', 'bg-red-600');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+async function doRevision() {
+  const note = document.getElementById('reviewNote').value.trim();
+  if (!note) return toast('Catatan revisi wajib', 'bg-red-600');
+  try {
+    await api(`/api/approval/${reviewTargetId}/request-revision`, { method: 'POST', body: JSON.stringify({ note }) });
+    closeModal('modalReview'); await loadRecords();
+    toast('Permintaan revisi dikirim', 'bg-amber-600');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+async function reopenRecord(id) {
+  const ok = await UI.confirmDialog({
+    title: 'Buka Kembali Pengajuan?',
+    message: 'Status pengajuan akan dikembalikan ke Menunggu Approval agar dapat ditinjau ulang.',
+    confirmText: 'Buka Kembali'
+  });
+  if (!ok) return;
+  try { await api(`/api/approval/${id}/reopen`, { method: 'POST' }); await loadRecords(); toast('Pengajuan dibuka kembali', 'bg-brand-600'); }
+  catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+function renderVerifyList() {
+  const el = document.getElementById('verifyList');
+  const need = records.filter(r => ['pending_verification','proof_revision'].includes(r.status));
+  if (need.length === 0) { el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200">${UI.emptyState('check', 'Belum ada bukti perlu verifikasi', 'Bukti hasil kerja yang dikirim karyawan akan muncul di sini.')}</div>`; return; }
+  el.innerHTML = need.map(r => {
+    const safeFileUrl = UI.safeUrl(r.proofUrl);
+    const safeExtUrl = UI.safeUrl(r.proofExternalUrl);
+    return `
+    <article class="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 p-4 md:p-5">
+      <div class="flex items-start justify-between pb-3 mb-3 border-b border-slate-100 flex-wrap gap-2">
+        <div class="min-w-0">
+          <p class="font-bold text-slate-900 text-sm md:text-base">${UI.escapeHtml(r.employee)} <span class="tag">Level ${UI.escapeHtml(r.employeeLevel)}</span>${UI.dayTag(r.isHoliday)}</p>
+          <p class="text-xs text-slate-500 mt-0.5">${fmtDate(r.date)} · <span class="font-mono">${r.start ? fmtTime(r.start) : '-'} – ${r.end ? fmtTime(r.end) : '-'}</span> · <strong class="text-slate-800 font-mono">${r.actualHours.toFixed(2)} jam</strong></p>
+        </div>
+        ${statusBadge(r.status)}
+      </div>
+      <dl class="kv">
+        <dt>Rencana</dt><dd>${UI.escapeHtml(r.desc)}</dd>
+        <dt>Hasil kerja</dt><dd class="font-medium">${UI.escapeHtml(r.proof || '-')}</dd>
+        ${r.proofNotes ? `<dt>Catatan</dt><dd class="text-slate-600">${UI.escapeHtml(r.proofNotes)}</dd>` : ''}
+        ${r.verifyRevisionCount > 0 ? `<dt>Riwayat</dt><dd class="text-amber-700 font-semibold">Revisi bukti ke-${r.verifyRevisionCount}</dd>` : ''}
+      </dl>
+      <div class="flex items-center justify-between flex-wrap gap-2 mt-4 pt-3 border-t border-slate-100">
+        <div class="flex flex-wrap gap-2">
+          ${safeFileUrl ? `<a href="${safeFileUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${UI.icon('file')}<span>Lihat File${r.proofFile ? ' (' + UI.escapeHtml(r.proofFile) + ')' : ''}${r.proofSize ? ' · ' + fmtFileSize(r.proofSize) : ''}</span></a>` : ''}
+          ${safeExtUrl ? `<a href="${safeExtUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${UI.icon('link')}<span>Buka Tautan Bukti</span></a>` : ''}
+          ${!safeFileUrl && !safeExtUrl && r.proofFile ? `<span class="text-xs text-amber-700">File "${UI.escapeHtml(r.proofFile)}" tidak tersedia di penyimpanan</span>` : ''}
+          ${!r.proofFile && !safeFileUrl && !safeExtUrl ? `<span class="text-xs text-slate-400">Tanpa lampiran file</span>` : ''}
+        </div>
+        <button type="button" onclick="openVerify(${r.id})" class="btn btn-primary btn-sm">Verifikasi Hasil</button>
+      </div>
+    </article>
+  `}).join('');
+}
+
+function openVerify(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  verifyTargetId = id;
+  currentRating = r.verifyRating || 0;
+  const safeFileUrl = UI.safeUrl(r.proofUrl);
+  const safeExtUrl = UI.safeUrl(r.proofExternalUrl);
+  document.getElementById('verifyContent').innerHTML = `
+    <dl class="kv bg-slate-50 rounded-xl p-4 border border-slate-200">
+      <dt>Karyawan</dt><dd class="font-bold">${UI.escapeHtml(r.employee)} <span class="tag">Level ${UI.escapeHtml(r.employeeLevel)}</span></dd>
+      <dt>Tanggal</dt><dd class="font-semibold">${fmtDate(r.date)}${UI.dayTag(r.isHoliday)}</dd>
+      <dt>Waktu aktual</dt><dd class="font-mono font-semibold">${r.start ? fmtTime(r.start) : '-'} – ${r.end ? fmtTime(r.end) : '-'} (${r.actualHours.toFixed(2)} jam)</dd>
+      <dt>Rencana</dt><dd>${UI.escapeHtml(r.desc)}</dd>
+      <dt>Hasil kerja</dt><dd class="font-medium">${UI.escapeHtml(r.proof || '-')}</dd>
+      ${r.proofNotes ? `<dt>Catatan</dt><dd>${UI.escapeHtml(r.proofNotes)}</dd>` : ''}
+    </dl>
+    <div class="flex flex-wrap gap-2">
+      ${safeFileUrl ? `<a href="${safeFileUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${UI.icon('file')}<span>Lihat File${r.proofFile ? ' (' + UI.escapeHtml(r.proofFile) + ')' : ''}${r.proofSize ? ' · ' + fmtFileSize(r.proofSize) : ''}</span></a>` : ''}
+      ${safeExtUrl ? `<a href="${safeExtUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${UI.icon('link')}<span>Buka Tautan Bukti</span></a>` : ''}
+      ${!safeFileUrl && !safeExtUrl ? `<span class="text-xs text-slate-400">Tidak ada lampiran file atau tautan eksternal.</span>` : ''}
+    </div>
+  `;
+  document.getElementById('verifyNote').value = '';
+  updateStars();
+  document.getElementById('modalVerify').classList.remove('hidden');
+  document.getElementById('modalVerify').classList.add('flex');
+}
+
+function setRating(n) { currentRating = n; updateStars(); }
+function updateStars() {
+  document.querySelectorAll('#ratingStars .star-btn').forEach(b => {
+    const star = parseInt(b.dataset.star);
+    b.textContent = star <= currentRating ? '★' : '☆';
+    b.className = `star-btn text-3xl transition hover:scale-110 ${star <= currentRating ? 'text-amber-500' : 'text-slate-300'}`;
+  });
+}
+
+async function verifyApprove() {
+  if (currentRating === 0) return toast('Beri rating bintang dulu', 'bg-red-600');
+  try {
+    await api(`/api/approval/${verifyTargetId}/verify-result`, { method: 'POST', body: JSON.stringify({ action: 'approve', rating: currentRating, note: document.getElementById('verifyNote').value.trim() || null }) });
+    closeModal('modalVerify'); await loadRecords();
+    toast('Hasil kerja diverifikasi', 'bg-emerald-600');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+async function verifyRevision() {
+  const note = document.getElementById('verifyNote').value.trim();
+  if (!note) return toast('Catatan revisi wajib', 'bg-red-600');
+  try {
+    await api(`/api/approval/${verifyTargetId}/verify-result`, { method: 'POST', body: JSON.stringify({ action: 'revision', note }) });
+    closeModal('modalVerify'); await loadRecords();
+    toast('Bukti dikembalikan untuk revisi', 'bg-amber-600');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+async function verifyReject() {
+  const note = document.getElementById('verifyNote').value.trim();
+  if (!note) return toast('Alasan wajib', 'bg-red-600');
+  try {
+    await api(`/api/approval/${verifyTargetId}/verify-result`, { method: 'POST', body: JSON.stringify({ action: 'reject', note }) });
+    closeModal('modalVerify'); await loadRecords();
+    toast('Hasil kerja ditolak', 'bg-red-600');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+function renderMonitorTable() {
+  const tb = document.getElementById('monitorTable');
+  const mob = document.getElementById('monitorMobileList');
+  const q = (document.getElementById('monSearch')?.value || '').trim().toLowerCase();
+  const st = document.getElementById('monStatus')?.value || '';
+  const list = records.filter(r => {
+    if (st && r.status !== st) return false;
+    if (q && !(String(r.employee || '').toLowerCase().includes(q) || String(r.reason || '').toLowerCase().includes(q))) return false;
+    return true;
+  });
+  if (list.length === 0) {
+    const empty = UI.emptyState('list', records.length ? 'Tidak ada data yang cocok' : 'Belum ada data lembur', records.length ? 'Ubah filter pencarian atau status.' : 'Pengajuan dan penugasan tim akan muncul di tabel ini.');
+    tb.innerHTML = `<tr><td colspan="7">${empty}</td></tr>`;
+    if (mob) mob.innerHTML = empty;
+    return;
+  }
+  tb.innerHTML = list.map(r => `
+    <tr class="hover:bg-slate-50/80 transition">
+      <td class="px-3 md:px-4 py-3 font-semibold text-slate-800 text-xs md:text-sm">${UI.escapeHtml(r.employee)}<p class="text-[11px] text-slate-400 lg:hidden font-normal">Level ${UI.escapeHtml(r.employeeLevel)}</p></td>
+      <td class="px-3 md:px-4 py-3 text-xs hidden lg:table-cell"><span class="tag font-mono">${UI.escapeHtml(r.employeeLevel)}</span></td>
+      <td class="px-3 md:px-4 py-3 text-slate-600 text-xs md:text-sm whitespace-nowrap">${fmtDate(r.date)} ${UI.dayTag(r.isHoliday)}<p class="text-[11px] text-slate-400 font-mono lg:hidden mt-0.5">${UI.escapeHtml(String(r.startTime || '').slice(0, 5))} · ${r.duration ? fmtDurShort(r.duration) : (r.plannedHours + 'j')}</p></td>
+      <td class="px-3 md:px-4 py-3 text-slate-600 text-xs font-mono hidden xl:table-cell">${UI.escapeHtml(String(r.startTime || '').slice(0, 5))}${r.end ? ' – ' + fmtTime(r.end) : ''}</td>
+      <td class="px-3 md:px-4 py-3 text-slate-600 text-xs md:text-sm font-mono hidden lg:table-cell">${r.duration ? fmtDurShort(r.duration) : (r.plannedHours + 'j')}</td>
+      <td class="px-3 md:px-4 py-3">${statusBadge(r.status)}</td>
+      <td class="px-3 md:px-4 py-3 whitespace-nowrap">
+        ${needsLateOrPendingApproval(r) ? `<button type="button" onclick="openReview(${r.id})" class="tbl-action text-brand-600 hover:text-brand-800">Tinjau</button>` : ''}
+        ${r.status === 'pending_verification' ? `<button type="button" onclick="openVerify(${r.id})" class="tbl-action tbl-action-amber text-amber-800 hover:text-amber-900">Verifikasi</button>` : ''}
+        ${['rejected','revision'].includes(r.status) ? `<button type="button" onclick="reopenRecord(${r.id})" class="tbl-action tbl-action-neutral text-slate-600 hover:text-slate-900">Buka</button>` : ''}
+        ${(!needsLateOrPendingApproval(r) && !['pending_verification','rejected','revision'].includes(r.status)) ? '<span class="text-xs text-slate-300">—</span>' : ''}
+      </td>
+    </tr>
+  `).join('');
+  if (mob) {
+    mob.innerHTML = list.map(r => {
+      const actions = [
+        needsLateOrPendingApproval(r) ? `<button type="button" onclick="openReview(${r.id})" class="btn btn-primary btn-sm flex-1">Tinjau</button>` : '',
+        r.status === 'pending_verification' ? `<button type="button" onclick="openVerify(${r.id})" class="btn btn-secondary btn-sm flex-1 text-amber-800 border-amber-200 bg-amber-50/60">Verifikasi</button>` : '',
+        ['rejected','revision'].includes(r.status) ? `<button type="button" onclick="reopenRecord(${r.id})" class="btn btn-secondary btn-sm flex-1">Buka Kembali</button>` : ''
+      ].filter(Boolean).join('');
+      return `
+        <div class="p-4 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-semibold text-sm text-slate-900 leading-snug">${UI.escapeHtml(r.employee)}${UI.dayTag(r.isHoliday)}</p>
+              <p class="text-xs text-slate-600 mt-0.5 leading-snug">${UI.escapeHtml(r.reason || '-')}</p>
+            </div>
+            <div class="shrink-0">${statusBadge(r.status)}</div>
+          </div>
+          <p class="text-xs text-slate-500">${fmtDate(r.date)} · <span class="font-mono">${UI.escapeHtml(String(r.startTime || '').slice(0, 5))}</span> · <span class="font-mono">${r.duration ? fmtDurShort(r.duration) : (r.plannedHours + 'j')}</span></p>
+          ${actions ? `<div class="flex flex-wrap gap-2 pt-1">${actions}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+switchTab('mgr-dashboard');
+ensureUserLevel().then(() => {
+  loadRecords();
+  loadEmployees();
+});
+setInterval(loadRecords, 30000);
+</script>
+</body>
+</html>

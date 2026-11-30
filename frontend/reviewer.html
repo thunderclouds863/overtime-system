@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Reviewer — Sistem Lembur</title>
+<link rel="icon" type="image/png" href="logo-cimory.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/ui.js"></script>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+<header class="app-header flex items-center justify-between">
+  <div class="app-brand flex items-center gap-2.5 sm:gap-3 min-w-0">
+    <img src="logo-cimory.png" alt="Cimory" class="shrink-0">
+    <span class="app-role-pill sm:hidden">Reviewer</span>
+    <span class="divider hidden sm:block"></span>
+    <div class="hidden sm:block">
+      <p class="app-title">Sistem Lembur</p>
+      <p class="app-role">Reviewer · hanya baca</p>
+    </div>
+  </div>
+  <div class="flex items-center gap-2 md:gap-3">
+    
+    <div class="hidden md:block text-right leading-tight">
+      <p class="text-sm font-semibold text-slate-800" id="reviewerName">-</p>
+      <p class="text-xs text-slate-500">Reviewer</p>
+    </div>
+    <div class="avatar" data-initials-of="#reviewerName" aria-hidden="true">–</div>
+    <button type="button" onclick="UI.openChangePasswordModal()" class="btn-quiet inline-flex items-center" title="Ubah kata sandi" aria-label="Ubah kata sandi"><span data-icon="key"></span><span class="hidden lg:inline">Ubah sandi</span></button>
+    <button type="button" onclick="logout()" class="btn-quiet inline-flex items-center" aria-label="Keluar"><span data-icon="logout"></span><span class="hidden sm:inline">Keluar</span></button>
+  </div>
+</header>
+
+<aside class="app-sidebar hidden md:flex flex-col">
+  <nav class="flex-1 px-3 pb-3 overflow-y-auto" aria-label="Menu utama">
+    <p class="nav-label">Menu</p>
+    <button type="button" onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-item"><span data-icon="chart"></span><span>Ringkasan</span></button>
+    <button type="button" onclick="switchTab('records')" data-tab="records" class="nav-item"><span data-icon="list"></span><span>Semua lembur</span></button>
+    <button type="button" onclick="switchTab('rekap')" data-tab="rekap" class="nav-item"><span data-icon="download"></span><span>Rekap & ekspor</span></button>
+  </nav>
+  <div class="px-4 py-3 border-t border-slate-200">
+    <p class="text-xs text-slate-500">Masuk sebagai</p>
+    <p class="text-xs text-slate-800 font-semibold truncate mt-0.5" id="reviewerEmail">-</p>
+    <p class="text-xs text-slate-500 mt-0.5">Akses hanya baca</p>
+  </div>
+</aside>
+
+<nav class="mobile-nav-bar md:hidden" aria-label="Menu utama">
+  <div class="flex items-stretch">
+    <button type="button" onclick="switchTab('dashboard')" data-mobile-tab="dashboard" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="chart"></span><span>Ringkasan</span></button>
+    <button type="button" onclick="switchTab('records')" data-mobile-tab="records" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="list"></span><span>Lembur</span></button>
+    <button type="button" onclick="switchTab('rekap')" data-mobile-tab="rekap" class="mobile-nav flex flex-col items-center gap-1"><span data-icon="download"></span><span>Rekap</span></button>
+  </div>
+</nav>
+
+<main class="md:ml-60 pt-[76px] md:pt-[88px] pb-24 md:pb-8 px-3 md:px-6 max-w-[1500px]">
+
+  <section id="tab-dashboard" class="tab-content space-y-5">
+    <div>
+      <h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display">Ringkasan Operasional</h1>
+      <p class="text-xs md:text-sm text-slate-500 mt-0.5">Rekapitulasi data lembur seluruh tim — mode hanya baca</p>
+    </div>
+
+    <dl class="stats grid-cols-2 sm:grid-cols-3 xl:grid-cols-6">
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#2b3d93"></span>Total pengguna</dt><dd id="statUsers">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#5b6478"></span>Total record</dt><dd id="statRecords">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#13a05e"></span>Sedang aktif</dt><dd id="statActive">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#e0a000"></span>Menunggu approval</dt><dd id="statPending">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#ee6a10"></span>Perlu verifikasi</dt><dd id="statVerify">0</dd></div>
+      <div class="stat"><dt><span class="dot" style="--tone-dot:#3f8a66"></span>Jam bulan ini</dt><dd id="statHours">0</dd></div>
+    </dl>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-bold text-slate-900 text-sm md:text-base">Aktivitas Terbaru</h2>
+        <button type="button" onclick="switchTab('records')" class="text-xs font-semibold text-brand-600 hover:text-brand-800">Semua record</button>
+      </div>
+      <div id="recentActivity" class="row-list">
+        <div class="text-center py-8 text-slate-400 text-sm">Memuat…</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-records" class="tab-content hidden space-y-4">
+    <div>
+      <h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display">Semua Record Lembur</h1>
+      <p class="text-xs md:text-sm text-slate-500 mt-0.5">Telusuri riwayat dan cetak lembar bukti pelaksanaan lembur</p>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-3.5 md:p-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3">
+        <div class="col-span-2 lg:col-span-1">
+          <label for="filterStatus" class="block text-xs font-semibold text-slate-700">Status</label>
+          <select id="filterStatus" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2 text-xs md:text-sm bg-white">
+            <option value="">Semua status</option>
+            <option value="completed">Selesai</option>
+            <option value="pending_verification">Menunggu verifikasi</option>
+            <option value="active">Sedang berjalan</option>
+            <option value="approved">Disetujui</option>
+            <option value="cancelled">Dibatalkan</option>
+            <option value="rejected">Ditolak</option>
+          </select>
+        </div>
+        <div>
+          <label for="filterStart" class="block text-xs font-semibold text-slate-700">Dari tanggal</label>
+          <input type="date" id="filterStart" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2 text-xs md:text-sm bg-white">
+        </div>
+        <div>
+          <label for="filterEnd" class="block text-xs font-semibold text-slate-700">Sampai tanggal</label>
+          <input type="date" id="filterEnd" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2 text-xs md:text-sm bg-white">
+        </div>
+        <div class="flex items-end gap-2 col-span-2 lg:col-span-1">
+          <button type="button" onclick="loadRecords()" class="btn btn-primary flex-1">Terapkan</button>
+          <button type="button" onclick="resetFilter()" class="btn btn-secondary flex-1">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <div id="recordsMobileList" class="md:hidden divide-y divide-slate-100"></div>
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
+            <tr>
+              <th class="text-left px-3 md:px-4 py-3 font-bold">Karyawan</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold hidden lg:table-cell">Level</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold">Tanggal</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold hidden xl:table-cell">Jam</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold hidden lg:table-cell">Durasi</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold">Status</th>
+              <th class="text-left px-3 md:px-4 py-3 font-bold">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="recordsTable" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-rekap" class="tab-content hidden space-y-4">
+    <div>
+      <h1 class="text-xl md:text-2xl font-extrabold text-slate-900 font-display">Rekap &amp; Ekspor</h1>
+      <p class="text-xs md:text-sm text-slate-500 mt-0.5">Unduh laporan data lembur ke Excel beserta tautan cetak bukti</p>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 md:p-6 max-w-2xl">
+      <div class="note tone-info mb-5">
+        File Excel berisi data lengkap dengan tautan langsung pada kolom <strong>Cetak Bukti</strong> untuk membuka lembar bukti PDF tiap record.
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <div>
+          <label for="rekapStart" class="block text-xs font-semibold text-slate-700">Dari tanggal</label>
+          <input type="date" id="rekapStart" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
+        </div>
+        <div>
+          <label for="rekapEnd" class="block text-xs font-semibold text-slate-700">Sampai tanggal</label>
+          <input type="date" id="rekapEnd" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
+        </div>
+        <div>
+          <label for="rekapStatus" class="block text-xs font-semibold text-slate-700">Status</label>
+          <select id="rekapStatus" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
+            <option value="">Semua status</option>
+            <option value="completed">Selesai</option>
+            <option value="pending_verification">Menunggu verifikasi</option>
+            <option value="approved">Disetujui</option>
+            <option value="active">Sedang berjalan</option>
+          </select>
+        </div>
+        <div>
+          <label for="rekapEmployee" class="block text-xs font-semibold text-slate-700">Karyawan</label>
+          <select id="rekapEmployee" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
+            <option value="">Semua karyawan</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 mt-6">
+        <button type="button" onclick="previewRekap()" class="btn btn-secondary flex-1">Pratinjau Data</button>
+        <button type="button" onclick="downloadRekap()" class="btn btn-success flex-1">Unduh Excel (.xlsx)</button>
+      </div>
+
+      <div id="rekapPreview" class="mt-5 hidden">
+        <p class="text-xs font-semibold text-slate-600 mb-2">Pratinjau (<span id="previewCount">0</span> record)</p>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 max-h-60 overflow-auto" id="previewContent"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- MODAL CETAK BUKTI -->
+<div id="modalBukti" class="fixed inset-0 bg-slate-900/50 modal-overlay hidden items-end md:items-center justify-center z-50 p-0 md:p-4 overflow-y-auto">
+  <div class="bg-white rounded-t-3xl md:rounded-3xl shadow-2xl max-w-2xl w-full modal-in my-0 md:my-8">
+    <div class="flex items-center justify-between gap-2 p-4 md:p-5 border-b border-slate-200 sticky top-0 bg-white z-10 rounded-t-3xl">
+      <div class="min-w-0">
+        <h3 class="font-extrabold text-slate-900 text-base md:text-lg truncate">Lembar Bukti Lembur</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Pratinjau dokumen sebelum mengunduh PDF</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="downloadBuktiPDF()" id="btnDownloadPDF" class="btn btn-primary btn-sm">Unduh PDF</button>
+        <button type="button" onclick="closeBuktiModal()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none w-10 h-10 flex items-center justify-center">×</button>
+      </div>
+    </div>
+    <div class="p-3 sm:p-4 md:p-5 max-h-[75vh] overflow-auto bg-slate-100 rounded-b-3xl">
+      <div id="buktiContent" class="bg-white p-5 sm:p-6 md:p-8 min-w-[560px] max-w-[700px] mx-auto border border-slate-200" style="font-family:'Segoe UI',sans-serif">
+        <div class="text-center py-8 text-slate-400 text-sm">Memuat…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="fixed bottom-24 md:bottom-6 left-4 sm:left-auto right-4 md:right-6 bg-ink-900 text-white px-4 py-3 rounded-2xl text-sm hidden z-[60] shadow-2xl sm:max-w-xs modal-in"></div>
+
+<script>
+const API_URL = UI.apiUrl();
+const APP_URL = UI.appUrl();
+const token = localStorage.getItem('token');
+const user = JSON.parse(localStorage.getItem('user') || 'null');
+
+if (!token || !user || (user.role !== 'reviewer' && user.role !== 'admin')) {
+  window.location.href = 'index.html';
+}
+
+document.getElementById('reviewerName').textContent = user.full_name;
+document.getElementById('reviewerEmail').textContent = user.email;
+
+let currentBuktiRecord = null;
+
+function toast(msg, color='bg-ink-900') {
+  const t = document.getElementById('toast');
+  t.className = `fixed bottom-24 md:bottom-6 left-4 sm:left-auto right-4 md:right-6 ${color} text-white px-4 py-3 rounded-2xl text-sm z-[60] shadow-2xl sm:max-w-xs modal-in`;
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.add('hidden'), 3500);
+}
+
+function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+
+async function api(path, opts = {}) {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...opts,
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+      ...(opts.headers || {})
+    }
+  });
+  if (res.status === 401) { logout(); return; }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request gagal');
+  return data;
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(e => e.classList.add('hidden'));
+  document.getElementById('tab-' + tab)?.classList.remove('hidden');
+  document.querySelectorAll('[data-tab],[data-mobile-tab]').forEach(e => {
+    const on = (e.dataset.tab || e.dataset.mobileTab) === tab;
+    e.classList.toggle('active', on);
+    if (on) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current');
+  });
+  window.scrollTo({ top: 0 });
+
+  if (tab === 'dashboard') loadStats();
+  if (tab === 'records') loadRecords();
+  if (tab === 'rekap') loadRekapEmployees();
+}
+
+async function loadStats() {
+  try {
+    const s = await api('/api/admin/stats');
+    document.getElementById('statUsers').textContent = s.total_users;
+    document.getElementById('statRecords').textContent = s.total_records;
+    document.getElementById('statActive').textContent = s.active_now;
+    document.getElementById('statPending').textContent = s.pending_approval;
+    document.getElementById('statVerify').textContent = s.pending_verify;
+    document.getElementById('statHours').innerHTML = `${s.hours_this_month}<span>j</span>`;
+
+    const records = await api('/api/admin/records?limit=10');
+    const el = document.getElementById('recentActivity');
+    if (records.length === 0) {
+      el.innerHTML = UI.emptyState('history', 'Belum ada aktivitas', 'Aktivitas pengajuan lembur karyawan akan tampil di sini.');
+      return;
+    }
+    el.innerHTML = records.slice(0, 10).map(r => `
+      <div class="py-3 first:pt-0 last:pb-0">
+        <div class="flex items-start justify-between gap-2">
+          <p class="text-sm font-semibold text-slate-900 leading-snug">${UI.escapeHtml(r.employee_name)}${UI.dayTag(r.is_holiday)}</p>
+          <div class="shrink-0">${UI.badge(r.status)}</div>
+        </div>
+        <p class="text-xs text-slate-600 mt-0.5 leading-snug">${UI.escapeHtml(r.reason || '-')}</p>
+        <p class="text-xs text-slate-400 mt-1">${new Date(r.date).toLocaleDateString('id-ID')} · <span class="font-mono">${UI.escapeHtml(String(r.start_time || '').slice(0, 5))}</span></p>
+      </div>
+    `).join('');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+function statusLabel(s) { return UI.statusText(s); }
+
+async function loadRecords() {
+  const params = new URLSearchParams();
+  const status = document.getElementById('filterStatus').value;
+  const start = document.getElementById('filterStart').value;
+  const end = document.getElementById('filterEnd').value;
+  if (status) params.set('status', status);
+  if (start) params.set('start_date', start);
+  if (end) params.set('end_date', end);
+
+  try {
+    const records = await api('/api/admin/records?' + params.toString());
+    const el = document.getElementById('recordsTable');
+    const mob = document.getElementById('recordsMobileList');
+    if (records.length === 0) {
+      const empty = UI.emptyState('list', 'Belum ada data record', 'Coba ubah filter status atau rentang tanggal.');
+      el.innerHTML = `<tr><td colspan="7">${empty}</td></tr>`;
+      if (mob) mob.innerHTML = empty;
+      return;
+    }
+    el.innerHTML = records.map(r => {
+      const duration = r.actual_hours ? `${parseFloat(r.actual_hours).toFixed(1)}j` : 
+                       (r.planned_hours ? `${r.planned_hours}j (rencana)` : '-');
+      const canPrint = ['completed', 'verify_rejected', 'pending_verification'].includes(r.status);
+      return `
+      <tr class="hover:bg-slate-50 transition">
+        <td class="px-3 md:px-4 py-3 font-semibold text-slate-800 text-xs md:text-sm">
+          ${UI.escapeHtml(r.employee_name)}
+          <p class="text-[11px] text-slate-400 lg:hidden font-normal">Level ${UI.escapeHtml(r.employee_level || '-')}</p>
+        </td>
+        <td class="px-3 md:px-4 py-3 text-xs hidden lg:table-cell">
+          <span class="tag font-mono">${UI.escapeHtml(r.employee_level || '-')}</span>
+        </td>
+        <td class="px-3 md:px-4 py-3 text-slate-600 text-xs md:text-sm whitespace-nowrap">${new Date(r.date).toLocaleDateString('id-ID')} ${UI.dayTag(r.is_holiday)}<p class="text-[11px] text-slate-400 font-mono lg:hidden mt-0.5">${duration}</p></td>
+        <td class="px-3 md:px-4 py-3 text-slate-600 text-xs font-mono hidden xl:table-cell">${UI.escapeHtml(String(r.start_time || '').slice(0, 5))}${r.actual_end ? ' – ' + new Date(r.actual_end).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}) : ''}</td>
+        <td class="px-3 md:px-4 py-3 text-slate-600 text-xs md:text-sm font-mono hidden lg:table-cell">${duration}</td>
+        <td class="px-3 md:px-4 py-3">
+          ${UI.badge(r.status)}
+        </td>
+        <td class="px-3 md:px-4 py-3">
+          ${canPrint ? `
+            <button type="button" onclick="openBukti(${r.id})" class="tbl-action text-brand-600 hover:text-brand-800">Cetak</button>
+          ` : '<span class="text-xs text-slate-300">—</span>'}
+        </td>
+      </tr>
+    `}).join('');
+    if (mob) {
+      mob.innerHTML = records.map(r => {
+        const duration = r.actual_hours ? `${parseFloat(r.actual_hours).toFixed(1)}j` :
+                         (r.planned_hours ? `${r.planned_hours}j` : '-');
+        const canPrint = ['completed', 'verify_rejected', 'pending_verification'].includes(r.status);
+        return `
+          <div class="p-4 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-semibold text-sm text-slate-900 leading-snug">${UI.escapeHtml(r.employee_name)}${UI.dayTag(r.is_holiday)}</p>
+                <p class="text-xs text-slate-600 mt-0.5 leading-snug">${UI.escapeHtml(r.reason || '-')}</p>
+              </div>
+              <div class="shrink-0">${UI.badge(r.status)}</div>
+            </div>
+            <p class="text-xs text-slate-500">${new Date(r.date).toLocaleDateString('id-ID')} · <span class="font-mono">${UI.escapeHtml(String(r.start_time || '').slice(0, 5))}</span> · <span class="font-mono">${duration}</span></p>
+            ${canPrint ? `<div class="pt-1"><button type="button" onclick="openBukti(${r.id})" class="btn btn-secondary btn-sm w-full text-brand-700 border-brand-200">Cetak Bukti</button></div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+function resetFilter() {
+  document.getElementById('filterStatus').value = '';
+  document.getElementById('filterStart').value = '';
+  document.getElementById('filterEnd').value = '';
+  loadRecords();
+}
+
+// ============================================
+// CETAK BUKTI
+// ============================================
+async function openBukti(recordId) {
+  try {
+    const records = await api('/api/admin/records?limit=1000');
+    const r = records.find(x => x.id === recordId);
+    if (!r) return toast('Record tidak ditemukan', 'bg-red-600');
+
+    currentBuktiRecord = r;
+
+    const statusText = statusLabel(r.status);
+    const verifyStars = r.verify_rating ? '★'.repeat(r.verify_rating) + '☆'.repeat(5 - r.verify_rating) : '-';
+    const approvedDate = r.approved_at ? new Date(r.approved_at).toLocaleString('id-ID', {dateStyle:'long', timeStyle:'short'}) : '-';
+    const verifiedDate = r.verified_at ? new Date(r.verified_at).toLocaleString('id-ID', {dateStyle:'long', timeStyle:'short'}) : '-';
+    const actualStart = r.actual_start ? new Date(r.actual_start).toLocaleString('id-ID', {dateStyle:'long', timeStyle:'short'}) : '-';
+    const actualEnd = r.actual_end ? new Date(r.actual_end).toLocaleString('id-ID', {dateStyle:'long', timeStyle:'short'}) : '-';
+
+    const hashInput = `${r.id}-${r.employee_name}-${r.date}-${r.status}`;
+    let hash = 0;
+    for (let i = 0; i < hashInput.length; i++) {
+      hash = ((hash << 5) - hash) + hashInput.charCodeAt(i);
+      hash = hash & hash;
+    }
+    const verifyHash = Math.abs(hash).toString(16).toUpperCase().padStart(8, '0');
+
+    document.getElementById('buktiContent').innerHTML = `
+      <div style="display:flex;align-items:center;gap:16px;border-bottom:3px solid #2b3d93;padding-bottom:16px;margin-bottom:24px">
+        <img src="logo-cimory.png" alt="Cimory" style="width:60px;height:60px;object-fit:contain" crossorigin="anonymous">
+        <div style="flex:1">
+          <h1 style="margin:0;font-size:20px;color:#0f172a;font-weight:800">BUKTI PELAKSANAAN LEMBUR</h1>
+          <p style="margin:2px 0 0;font-size:12px;color:#64748b">Sistem Monitoring Lembur Cimory</p>
+        </div>
+        <div style="text-align:right;font-size:10px;color:#94a3b8">
+          <p style="margin:0">No. Bukti</p>
+          <p style="margin:2px 0 0;font-weight:700;color:#2b3d93;font-size:14px">#OT-${String(r.id).padStart(5,'0')}</p>
+        </div>
+      </div>
+
+      <div style="margin-bottom:20px">
+        <h2 style="margin:0 0 12px;font-size:13px;color:#2b3d93;text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Informasi Karyawan</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <tr><td style="padding:8px 0;color:#64748b;width:140px">Nama</td><td style="padding:8px 0;font-weight:600;color:#0f172a">${UI.escapeHtml(r.employee_name)}</td></tr>
+          <tr><td style="padding:8px 0;color:#64748b">Email</td><td style="padding:8px 0;color:#0f172a">${UI.escapeHtml(r.employee_email || '-')}</td></tr>
+          <tr><td style="padding:8px 0;color:#64748b">Level</td><td style="padding:8px 0;color:#0f172a">${UI.escapeHtml(r.employee_level || '-')}</td></tr>
+          <tr><td style="padding:8px 0;color:#64748b">Jabatan</td><td style="padding:8px 0;color:#0f172a">${UI.escapeHtml(r.jabatan || '-')}</td></tr>
+        </table>
+      </div>
+
+      <div style="margin-bottom:20px">
+        <h2 style="margin:0 0 12px;font-size:13px;color:#2b3d93;text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Detail Lembur</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;background:#f8fafc;border-radius:8px;padding:12px">
+          <tr><td style="padding:8px 12px;color:#64748b;width:140px">Tanggal</td><td style="padding:8px 12px;font-weight:600;color:#0f172a">${new Date(r.date).toLocaleDateString('id-ID', {weekday:'long', day:'numeric', month:'long', year:'numeric'})} ${r.is_holiday ? '(Hari Libur)' : '(Hari Kerja)'}</td></tr>
+          <tr><td style="padding:8px 12px;color:#64748b">Jam Rencana</td><td style="padding:8px 12px;color:#0f172a">${UI.escapeHtml(r.start_time)} · ${r.planned_hours || 0} jam</td></tr>
+          <tr><td style="padding:8px 12px;color:#64748b">Waktu Aktual</td><td style="padding:8px 12px;color:#0f172a">${actualStart} — ${actualEnd}</td></tr>
+          <tr><td style="padding:8px 12px;color:#64748b">Durasi Aktual</td><td style="padding:8px 12px;font-weight:700;color:#0b6239">${r.actual_hours ? parseFloat(r.actual_hours).toFixed(2) + ' jam' : '-'}</td></tr>
+          <tr><td style="padding:8px 12px;color:#64748b">Kategori</td><td style="padding:8px 12px;color:#0f172a">${UI.escapeHtml(r.reason)}</td></tr>
+          <tr><td style="padding:8px 12px;color:#64748b">Sumber</td><td style="padding:8px 12px;color:#0f172a">${r.source === 'manager' ? 'Ditugaskan Atasan' : 'Pengajuan Karyawan'}</td></tr>
+        </table>
+      </div>
+
+      <div style="margin-bottom:20px">
+        <h2 style="margin:0 0 12px;font-size:13px;color:#2b3d93;text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Rencana Pekerjaan</h2>
+        <div style="background:#f8fafc;padding:12px;border-radius:8px;font-size:13px;color:#0f172a;line-height:1.6">${UI.escapeHtml(r.description || '-')}</div>
+      </div>
+
+      <div style="margin-bottom:20px">
+        <h2 style="margin:0 0 12px;font-size:13px;color:#2b3d93;text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Bukti Hasil Kerja</h2>
+        <div style="background:#f2fbf6;border:1px solid #b7e4cc;padding:12px;border-radius:8px;font-size:13px;color:#0b6239;line-height:1.6">
+          ${UI.escapeHtml(r.proof_text || '(Belum ada bukti yang diupload)')}
+          ${r.proof_file_name ? `<p style="margin:8px 0 0;font-size:11px;color:#0b6239">Lampiran: ${UI.escapeHtml(r.proof_file_name)}</p>` : ''}
+          ${r.proof_uploaded_at ? `<p style="margin:4px 0 0;font-size:10px;color:#64748b">Diunggah: ${new Date(r.proof_uploaded_at).toLocaleString('id-ID')}</p>` : ''}
+        </div>
+      </div>
+
+      <div style="margin-bottom:20px">
+        <h2 style="margin:0 0 12px;font-size:13px;color:#2b3d93;text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Persetujuan Atasan</h2>
+        <div style="border:1px solid #e2e8f0;padding:16px;border-radius:8px;font-size:13px">
+          <table style="width:100%;border-collapse:collapse">
+            <tr><td style="padding:6px 0;color:#64748b;width:140px">Status</td><td style="padding:6px 0;font-weight:700;color:${r.status === 'completed' ? '#0b6239' : r.status === 'rejected' ? '#c81e25' : '#933a00'}">${UI.escapeHtml(statusText)}</td></tr>
+            ${r.approved_at ? `<tr><td style="padding:6px 0;color:#64748b">Disetujui Pada</td><td style="padding:6px 0;color:#0f172a">${approvedDate}</td></tr>` : ''}
+            ${r.approval_note ? `<tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Catatan</td><td style="padding:6px 0;color:#0f172a;font-style:italic">"${UI.escapeHtml(r.approval_note)}"</td></tr>` : ''}
+          </table>
+        </div>
+      </div>
+
+      ${r.verify_rating ? `
+      <div style="margin-bottom:20px">
+        <h2 style="margin:0 0 12px;font-size:13px;color:#2b3d93;text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Penilaian Hasil Kerja</h2>
+        <div style="border:1px solid #e2e8f0;padding:16px;border-radius:8px;font-size:13px;text-align:center;background:#fefce8">
+          <p style="margin:0;font-size:32px;letter-spacing:6px;color:#d97706">${verifyStars}</p>
+          <p style="margin:8px 0 0;font-weight:700;color:#0f172a">Rating: ${r.verify_rating}/5</p>
+          ${r.verify_note ? `<p style="margin:8px 0 0;font-style:italic;color:#475569">"${UI.escapeHtml(r.verify_note)}"</p>` : ''}
+          ${r.verified_at ? `<p style="margin:8px 0 0;font-size:11px;color:#94a3b8">Diverifikasi: ${verifiedDate}${r.verified_by_level ? ' · Level ' + UI.escapeHtml(r.verified_by_level) : ''}</p>` : ''}
+        </div>
+      </div>
+      ` : ''}
+
+      <div style="margin-top:32px;padding-top:16px;border-top:2px dashed #cbd5e1;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#94a3b8">
+        <div>
+          <p style="margin:0">Dokumen ini digenerate otomatis oleh sistem</p>
+          <p style="margin:4px 0 0">Dicetak: ${new Date().toLocaleString('id-ID')}</p>
+        </div>
+        <div style="text-align:right">
+          <p style="margin:0">Hash Verifikasi</p>
+          <p style="margin:4px 0 0;font-family:monospace;font-weight:700;color:#2b3d93;font-size:12px">${verifyHash}</p>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('modalBukti').classList.remove('hidden');
+    document.getElementById('modalBukti').classList.add('flex');
+  } catch (err) {
+    toast(err.message, 'bg-red-600');
+  }
+}
+
+function closeBuktiModal() {
+  document.getElementById('modalBukti').classList.add('hidden');
+  document.getElementById('modalBukti').classList.remove('flex');
+  currentBuktiRecord = null;
+}
+
+async function downloadBuktiPDF() {
+  if (!currentBuktiRecord) return toast('Tidak ada bukti untuk dicetak', 'bg-red-600');
+
+  const btn = document.getElementById('btnDownloadPDF');
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Membuat PDF…';
+
+  try {
+    const element = document.getElementById('buktiContent');
+    const filename = `Bukti-Lembur_${String(currentBuktiRecord.id).padStart(5,'0')}_${currentBuktiRecord.employee_name.replace(/\s+/g,'-')}_${currentBuktiRecord.date}.pdf`;
+
+    const opt = {
+      margin: [10, 10, 10, 10],
+      filename: filename,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, letterRendering: true, backgroundColor: '#ffffff' },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+    };
+
+    await html2pdf().set(opt).from(element).save();
+    toast('PDF berhasil di-download', 'bg-emerald-600');
+  } catch (err) {
+    console.error('PDF error:', err);
+    toast('Gagal buat PDF: ' + err.message, 'bg-red-600');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+}
+
+// ============================================
+// REKAP EXCEL
+// ============================================
+async function loadRekapEmployees() {
+  try {
+    const records = await api('/api/admin/records?limit=1000');
+    const seen = new Map();
+    records.forEach(r => {
+      if (r.employee_id && !seen.has(r.employee_id)) seen.set(r.employee_id, r.employee_name || ('Karyawan #' + r.employee_id));
+    });
+    const sel = document.getElementById('rekapEmployee');
+    sel.innerHTML = '<option value="">Semua Karyawan</option>' +
+      Array.from(seen.entries()).map(([id, name]) => `<option value="${id}">${UI.escapeHtml(name)}</option>`).join('');
+  } catch (err) { console.error(err); }
+}
+
+async function fetchRekapData() {
+  const params = new URLSearchParams();
+  const start = document.getElementById('rekapStart').value;
+  const end = document.getElementById('rekapEnd').value;
+  const status = document.getElementById('rekapStatus').value;
+  const emp = document.getElementById('rekapEmployee').value;
+  if (start) params.set('start_date', start);
+  if (end) params.set('end_date', end);
+  if (status) params.set('status', status);
+  if (emp) params.set('employee_id', emp);
+  params.set('limit', '1000');
+  return await api('/api/admin/records?' + params.toString());
+}
+
+async function previewRekap() {
+  try {
+    const data = await fetchRekapData();
+    document.getElementById('rekapPreview').classList.remove('hidden');
+    document.getElementById('previewCount').textContent = data.length;
+    if (data.length === 0) {
+      document.getElementById('previewContent').innerHTML = '<p class="text-center text-slate-400">Tidak ada data</p>';
+      return;
+    }
+    document.getElementById('previewContent').innerHTML = `
+      <table class="w-full">
+        <thead class="text-slate-500 text-[11px] uppercase">
+          <tr>
+            <th class="text-left py-1">ID</th>
+            <th class="text-left py-1">Nama</th>
+            <th class="text-left py-1">Tanggal</th>
+            <th class="text-left py-1">Status</th>
+            <th class="text-left py-1">Bukti</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${data.slice(0, 20).map(r => `
+            <tr class="border-t border-slate-200">
+              <td class="py-1.5 font-mono text-[11px]">#OT-${String(r.id).padStart(5,'0')}</td>
+              <td class="py-1.5">${UI.escapeHtml(r.employee_name)}</td>
+              <td class="py-1.5">${new Date(r.date).toLocaleDateString('id-ID')}</td>
+              <td class="py-1.5">${UI.escapeHtml(statusLabel(r.status))}</td>
+              <td class="py-1.5 text-brand-600 font-semibold">Cetak</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ${data.length > 20 ? `<p class="text-center mt-2 text-slate-400">...dan ${data.length - 20} lainnya</p>` : ''}
+    `;
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+async function downloadRekap() {
+  try {
+    const data = await fetchRekapData();
+    if (data.length === 0) return toast('Tidak ada data', 'bg-amber-600');
+
+    const rows = data.map(r => ({
+      'ID': `#OT-${String(r.id).padStart(5,'0')}`,
+      'Nama': r.employee_name,
+      'Email': r.employee_email || '-',
+      'Level': r.employee_level || '-',
+      'Jabatan': r.jabatan || '-',
+      'Tanggal': new Date(r.date).toLocaleDateString('id-ID'),
+      'Jenis Hari': r.is_holiday ? 'Hari Libur' : 'Hari Kerja',
+      'Jam Mulai': r.start_time || '-',
+      'Jam Selesai': r.actual_end ? new Date(r.actual_end).toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit'}) : '-',
+      'Durasi Aktual': r.actual_hours ? parseFloat(r.actual_hours).toFixed(2) + ' jam' : '-',
+      'Durasi Rencana': r.planned_hours ? r.planned_hours + ' jam' : '-',
+      'Kategori': r.reason,
+      'Deskripsi': r.description,
+      'Sumber': r.source === 'manager' ? 'Ditugaskan Atasan' : 'Pengajuan Karyawan',
+      'Status': statusLabel(r.status),
+      'Rating': r.verify_rating || '-',
+      'Diverifikasi Level': r.verified_by_level || '-',
+      'Catatan Atasan': r.verify_note || r.approval_note || '-',
+      'Bukti Hasil Kerja': r.proof_text || '-',
+      'Ada File Bukti': r.proof_file_name ? 'Ya' : 'Tidak',
+      'Nama File Bukti': r.proof_file_name || '-'
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    const extraCol = range.e.c + 1;
+    const headerCell = XLSX.utils.encode_cell({ r: 0, c: extraCol });
+    ws[headerCell] = { v: 'Cetak Bukti', t: 's' };
+    ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: range.e.r, c: extraCol } });
+
+    data.forEach((r, idx) => {
+      const rowIdx = idx + 1;
+      const cellRef = XLSX.utils.encode_cell({ r: rowIdx, c: extraCol });
+      const url = `${APP_URL}/reviewer.html?print=${r.id}`;
+      ws[cellRef] = {
+        v: `Cetak bukti #${r.id}`,
+        t: 's',
+        l: { Target: url, Tooltip: 'Buka sistem & cetak PDF bukti lembur' }
+      };
+    });
+
+    ws['!cols'] = [
+      { wch: 12 }, { wch: 20 }, { wch: 25 }, { wch: 8 }, { wch: 15 }, { wch: 12 },
+      { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 20 },
+      { wch: 30 }, { wch: 20 }, { wch: 15 }, { wch: 8 }, { wch: 15 }, { wch: 25 },
+      { wch: 30 }, { wch: 12 }, { wch: 25 }, { wch: 25 }
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Rekap Lembur');
+
+    const start = document.getElementById('rekapStart').value || 'awal';
+    const end = document.getElementById('rekapEnd').value || 'akhir';
+    XLSX.writeFile(wb, `Rekap-Lembur_${start}_${end}.xlsx`);
+    toast(`Downloaded: ${data.length} record dengan link cetak`, 'bg-emerald-600');
+  } catch (err) { toast(err.message, 'bg-red-600'); }
+}
+
+// ============================================
+// AUTO-OPEN dari URL ?print=ID
+// ============================================
+async function checkPrintParam() {
+  const params = new URLSearchParams(window.location.search);
+  const printId = params.get('print');
+  if (printId) {
+    console.log(`Auto-open bukti untuk record ID: ${printId}`);
+    window.history.replaceState({}, '', window.location.pathname);
+    switchTab('records');
+    await new Promise(r => setTimeout(r, 500));
+    await openBukti(parseInt(printId));
+  }
+}
+
+// ============================================
+// INIT
+// ============================================
+const today = new Date();
+const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+document.getElementById('rekapStart').valueAsDate = firstDay;
+document.getElementById('rekapEnd').valueAsDate = today;
+
+switchTab('dashboard');
+
+setTimeout(checkPrintParam, 800);
+</script>
+</body>
+</html>
