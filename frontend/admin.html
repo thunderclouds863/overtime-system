@@ -269,7 +269,12 @@
         </div>
         <div>
           <label for="userPassword" class="block text-xs font-semibold text-slate-700">Kata sandi <span class="text-red-600">*</span></label>
-          <input type="password" id="userPassword" class="w-full mt-1.5 border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none" placeholder="Minimal 6 karakter">
+          <div class="relative mt-1.5">
+            <input type="password" id="userPassword" class="w-full pl-3 pr-11 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 focus:outline-none" placeholder="Minimal 6 karakter">
+            <button type="button" id="toggleUserPwd" onclick="(function(b){var i=document.getElementById('userPassword');var s=i.type==='password';i.type=s?'text':'password';b.setAttribute('aria-label',s?'Sembunyikan kata sandi':'Tampilkan kata sandi');b.innerHTML=UI.icon(s?'eyeOff':'eye');})(this)" aria-label="Tampilkan kata sandi" title="Tampilkan kata sandi" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition">
+              <span data-icon="eye"></span>
+            </button>
+          </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>

@@ -2,37 +2,66 @@
 (function () {
   var TOKEN_KEY = 'token';
   if (TOKEN_KEY && localStorage.getItem(TOKEN_KEY)) return;
-  var accounts = [
-    ['Karyawan', 'employee@demo.local', 'demo123'],
-    ['Supervisor', 'spv@demo.local', 'demo123'],
-    ['Manager', 'manager@demo.local', 'demo123'],
-    ['Reviewer', 'reviewer@demo.local', 'demo123'],
-    ['Admin', 'admin@demo.local', 'demo123']
-  ];
-  var note = 'Klik salah satu baris untuk mengisi email & kata sandi otomatis.';
 
-  function fill(email, pwd) {
+  var accounts = [
+    { role: 'Admin',      desc: 'Kelola user & semua lembur', email: 'admin@demo.local',    pwd: 'demo123' },
+    { role: 'Manager',    desc: 'Approval final & verifikasi', email: 'manager@demo.local',  pwd: 'demo123' },
+    { role: 'Supervisor', desc: 'Approval atasan langsung',   email: 'spv@demo.local',      pwd: 'demo123' },
+    { role: 'Karyawan',   desc: 'Ajukan & jalankan lembur',   email: 'employee@demo.local', pwd: 'demo123' },
+    { role: 'Reviewer',   desc: 'Rekap & ekspor (baca saja)', email: 'reviewer@demo.local', pwd: 'demo123' }
+  ];
+
+  function loginWith(email, pwd) {
+    if (typeof window.showAuthView === 'function') {
+      window.showAuthView('login');
+    }
     var e = document.getElementById('email');
     var p = document.getElementById('password');
+    var form = document.getElementById('loginForm');
     if (e && p) {
       e.value = email;
       p.value = pwd;
-      e.focus();
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+      p.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (form) {
+      if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+      } else {
+        var btn = document.getElementById('loginBtn');
+        if (btn) btn.click();
+      }
     }
   }
 
   function show() {
     var style = document.createElement('style');
     style.textContent =
-      '#demo-akun{position:fixed;right:16px;bottom:16px;z-index:99999;font:12.5px/1.45 "Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,sans-serif;color:#18203a;text-align:left}' +
-      '#demo-akun .da-panel{width:324px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #cdd2dc;border-radius:12px;box-shadow:0 12px 32px -8px rgba(15,23,42,.22);padding:12px 14px}' +
-      '#demo-akun .da-pill{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:999px;border:1px solid #cdd2dc;background:#fff;color:#18203a;font:600 12.5px/1 inherit;cursor:pointer;box-shadow:0 8px 22px -6px rgba(15,23,42,.2);transition:background-color .15s,border-color .15s}' +
+      '#demo-akun{position:fixed;right:12px;bottom:12px;z-index:99999;font-family:"Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,sans-serif;color:#18203a;text-align:left}' +
+      '@media(min-width:640px){#demo-akun{right:16px;bottom:16px}}' +
+      '#demo-akun .da-pill{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 15px;border-radius:999px;border:1px solid #cdd2dc;background:#fff;color:#18203a;font-size:13px;font-weight:600;line-height:1;cursor:pointer;box-shadow:0 8px 22px -6px rgba(15,23,42,.22);transition:background-color .15s,border-color .15s,color .15s}' +
       '#demo-akun .da-pill:hover{background:#eef1fa;border-color:#2b3d93;color:#2b3d93}' +
-      '#demo-akun .da-dot{width:7px;height:7px;border-radius:50%;background:#2b3d93;flex:none}' +
-      '#demo-akun tbody tr{cursor:pointer;border-top:1px solid #edf0f4;transition:background-color .12s}' +
-      '#demo-akun tbody tr:hover,#demo-akun tbody tr:focus-visible{background:#eef1fa;outline:none}' +
-      '#demo-akun .da-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:6px;background:none;color:#5b6478;cursor:pointer;font-size:16px;line-height:1;transition:background-color .15s,color .15s}' +
-      '#demo-akun .da-icon-btn:hover{background:#f2f4f7;color:#18203a}';
+      '#demo-akun .da-dot{width:8px;height:8px;border-radius:50%;background:#2b3d93;flex:none}' +
+      '#demo-akun .da-panel{width:348px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #cdd2dc;border-radius:14px;box-shadow:0 16px 38px -10px rgba(15,23,42,.26);overflow:hidden}' +
+      '#demo-akun .da-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:12px 14px 10px;border-bottom:1px solid #edf0f4;background:#f8f9fc}' +
+      '#demo-akun .da-title{margin:0;font-size:13.5px;font-weight:700;color:#18203a;line-height:1.25}' +
+      '#demo-akun .da-sub{margin:2px 0 0;font-size:11.5px;color:#5b6478;line-height:1.35}' +
+      '#demo-akun .da-actions{display:flex;align-items:center;gap:2px;flex:none}' +
+      '#demo-akun .da-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:#5b6478;cursor:pointer;font-size:16px;line-height:1;transition:background-color .15s,color .15s}' +
+      '#demo-akun .da-icon-btn:hover{background:#e7eaf1;color:#18203a}' +
+      '#demo-akun .da-list{display:flex;flex-direction:column;padding:6px;gap:4px;max-height:min(62vh,360px);overflow-y:auto}' +
+      '#demo-akun .da-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:9px 10px;border:1px solid transparent;border-radius:10px;background:#fff;text-align:left;cursor:pointer;transition:background-color .14s,border-color .14s}' +
+      '#demo-akun .da-item:hover,#demo-akun .da-item:focus-visible{background:#eef1fa;border-color:#c6d0ee;outline:none}' +
+      '#demo-akun .da-item-main{min-width:0;flex:1}' +
+      '#demo-akun .da-role-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}' +
+      '#demo-akun .da-role{font-size:12.5px;font-weight:700;color:#18203a}' +
+      '#demo-akun .da-desc{font-size:11px;color:#64748b}' +
+      '#demo-akun .da-cred{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px;line-height:1.3}' +
+      '#demo-akun .da-email{color:#2b3d93;font-weight:600;word-break:break-all}' +
+      '#demo-akun .da-pwd{color:#334155;background:#f1f5f9;border:1px solid #e2e8f0;padding:1px 6px;border-radius:5px;font-size:11px;white-space:nowrap}' +
+      '#demo-akun .da-go{flex:none;display:inline-flex;align-items:center;padding:5px 9px;border-radius:7px;background:#eef1fa;color:#2b3d93;font-size:11.5px;font-weight:700;white-space:nowrap}' +
+      '#demo-akun .da-item:hover .da-go{background:#2b3d93;color:#fff}' +
+      '#demo-akun .da-foot{margin:0;padding:8px 14px 10px;border-top:1px solid #edf0f4;font-size:11px;color:#5b6478;background:#fafbfd}';
     document.head.appendChild(style);
 
     var box = document.createElement('aside');
@@ -55,29 +84,36 @@
         return;
       }
 
-      var rows = accounts.map(function (a, idx) {
-        return '<tr data-idx="' + idx + '" tabindex="0" role="button">' +
-          '<td style="padding:6px 4px;font-weight:600">' + a[0] + '</td>' +
-          '<td style="padding:6px 4px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#2b3d93">' + a[1] + '</td>' +
-          '<td style="padding:6px 4px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#5b6478">' + a[2] + '</td></tr>';
+      var items = accounts.map(function (a, idx) {
+        return '<button type="button" class="da-item" data-idx="' + idx + '">' +
+          '<span class="da-item-main">' +
+            '<span class="da-role-row">' +
+              '<span class="da-role">' + a.role + '</span>' +
+              '<span class="da-desc">' + a.desc + '</span>' +
+            '</span>' +
+            '<span class="da-cred">' +
+              '<span class="da-email">' + a.email + '</span>' +
+              '<span class="da-pwd">' + a.pwd + '</span>' +
+            '</span>' +
+          '</span>' +
+          '<span class="da-go">Masuk &rarr;</span>' +
+        '</button>';
       }).join('');
 
       box.innerHTML =
         '<div class="da-panel">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">' +
-        '<div><strong style="font-size:13px">Akun Demo</strong><span style="color:#5b6478"> · data contoh · reset tiap minggu</span></div>' +
-        '<div style="display:flex;align-items:center;gap:2px">' +
-        '<button type="button" class="da-icon-btn" data-act="min" aria-label="Perkecil" title="Perkecil">&minus;</button>' +
-        '<button type="button" class="da-icon-btn" data-act="close" aria-label="Tutup" title="Tutup">&times;</button>' +
-        '</div>' +
-        '</div>' +
-        '<table style="border-collapse:collapse;width:100%;font-size:12px">' +
-        '<thead><tr style="color:#858da0;font-size:11px;text-transform:uppercase;letter-spacing:.04em">' +
-        '<th style="text-align:left;padding:2px 4px">Peran</th>' +
-        '<th style="text-align:left;padding:2px 4px">Email</th>' +
-        '<th style="text-align:left;padding:2px 4px">Sandi</th></tr></thead>' +
-        '<tbody>' + rows + '</tbody></table>' +
-        '<p class="da-note" style="margin:8px 0 0;font-size:11.5px;color:#5b6478">' + note + '</p>' +
+          '<div class="da-head">' +
+            '<div>' +
+              '<p class="da-title">Akun Demo</p>' +
+              '<p class="da-sub">Klik akun di bawah untuk langsung masuk</p>' +
+            '</div>' +
+            '<div class="da-actions">' +
+              '<button type="button" class="da-icon-btn" data-act="min" aria-label="Perkecil" title="Perkecil">&minus;</button>' +
+              '<button type="button" class="da-icon-btn" data-act="close" aria-label="Tutup" title="Tutup">&times;</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="da-list">' + items + '</div>' +
+          '<p class="da-foot">Data demo direset otomatis tiap minggu.</p>' +
         '</div>';
 
       box.querySelector('[data-act="min"]').onclick = function () {
@@ -87,27 +123,20 @@
       box.querySelector('[data-act="close"]').onclick = function () {
         box.remove();
       };
-      box.querySelectorAll('tbody tr').forEach(function (tr) {
-        function selectRow() {
-          var a = accounts[Number(tr.getAttribute('data-idx'))];
+      box.querySelectorAll('.da-item').forEach(function (btn) {
+        btn.onclick = function () {
+          var a = accounts[Number(btn.getAttribute('data-idx'))];
           if (!a) return;
-          fill(a[1], a[2]);
-          var n = box.querySelector('.da-note');
-          if (n) {
-            n.textContent = 'Terisi: ' + a[0] + ' (' + a[1] + ')';
-            n.style.color = '#0b6239';
+          var foot = box.querySelector('.da-foot');
+          if (foot) {
+            foot.textContent = 'Masuk sebagai ' + a.role + ' (' + a.email + ')…';
+            foot.style.color = '#2b3d93';
           }
           if (window.innerWidth < 640) {
             collapsed = true;
             render();
           }
-        }
-        tr.onclick = selectRow;
-        tr.onkeydown = function (ev) {
-          if (ev.key === 'Enter' || ev.key === ' ') {
-            ev.preventDefault();
-            selectRow();
-          }
+          loginWith(a.email, a.pwd);
         };
       });
     }

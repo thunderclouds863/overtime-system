@@ -114,14 +114,14 @@ CREATE INDEX IF NOT EXISTS idx_logs_record ON activity_logs(record_id);
 
 -- AKUN AWAL (password default: admin123 — segera ubah setelah login pertama)
 INSERT INTO users (email, password_hash, full_name, role, jabatan, level) VALUES
-('admin@cimory.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Super Admin', 'admin', 'Administrator', '5a')
+('admin@cimory.com', '$2a$10$XjLmVs4D3APURvc5WkGojOcJ7QYBaS9yv1UOCy7E6eeaJe9Jiatbu', 'Super Admin', 'admin', 'Administrator', '5a')
 ON CONFLICT (email) DO NOTHING;
 
 INSERT INTO users (email, password_hash, full_name, role, jabatan, level) VALUES
-('atasan@cimory.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Budi Atasan', 'manager', 'Manager Keuangan', '4a')
+('atasan@cimory.com', '$2a$10$XjLmVs4D3APURvc5WkGojOcJ7QYBaS9yv1UOCy7E6eeaJe9Jiatbu', 'Budi Atasan', 'manager', 'Manager Keuangan', '4a')
 ON CONFLICT (email) DO NOTHING;
 
 INSERT INTO users (email, password_hash, full_name, role, jabatan, level, approver_ids)
-SELECT 'opet@cimory.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 'Opet', 'employee', 'Staff Keuangan', '2b',
+SELECT 'opet@cimory.com', '$2a$10$XjLmVs4D3APURvc5WkGojOcJ7QYBaS9yv1UOCy7E6eeaJe9Jiatbu', 'Opet', 'employee', 'Staff Keuangan', '2b',
        ARRAY[(SELECT id FROM users WHERE email='atasan@cimory.com')]
 ON CONFLICT (email) DO NOTHING;

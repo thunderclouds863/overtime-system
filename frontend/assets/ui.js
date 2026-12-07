@@ -181,11 +181,14 @@
       '</div>' +
       '<form id="uiChangePwdForm" class="space-y-3">' +
       '<div><label for="uiCurPwd" class="block text-xs font-semibold text-slate-700 mb-1">Kata sandi saat ini</label>' +
-      '<input id="uiCurPwd" type="password" required autocomplete="current-password" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white"></div>' +
+      '<div class="relative"><input id="uiCurPwd" type="password" required autocomplete="current-password" class="w-full pl-3 pr-11 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">' +
+      '<button type="button" data-toggle-pwd="uiCurPwd" aria-label="Tampilkan kata sandi" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition">' + icon('eye') + '</button></div></div>' +
       '<div><label for="uiNewPwd" class="block text-xs font-semibold text-slate-700 mb-1">Kata sandi baru</label>' +
-      '<input id="uiNewPwd" type="password" required minlength="6" autocomplete="new-password" placeholder="Minimal 6 karakter" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white"></div>' +
+      '<div class="relative"><input id="uiNewPwd" type="password" required minlength="6" autocomplete="new-password" placeholder="Minimal 6 karakter" class="w-full pl-3 pr-11 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">' +
+      '<button type="button" data-toggle-pwd="uiNewPwd" aria-label="Tampilkan kata sandi" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition">' + icon('eye') + '</button></div></div>' +
       '<div><label for="uiConfPwd" class="block text-xs font-semibold text-slate-700 mb-1">Konfirmasi kata sandi baru</label>' +
-      '<input id="uiConfPwd" type="password" required minlength="6" autocomplete="new-password" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white"></div>' +
+      '<div class="relative"><input id="uiConfPwd" type="password" required minlength="6" autocomplete="new-password" class="w-full pl-3 pr-11 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">' +
+      '<button type="button" data-toggle-pwd="uiConfPwd" aria-label="Tampilkan kata sandi" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition">' + icon('eye') + '</button></div></div>' +
       '<div id="uiPwdErr" class="hidden note tone-bad text-xs"></div>' +
       '<div class="flex gap-2 pt-2">' +
       '<button type="button" data-close class="btn btn-secondary flex-1">Batal</button>' +
@@ -197,6 +200,16 @@
       document.documentElement.style.overflow = overlays().some(isOpen) ? 'hidden' : '';
     }
     el.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
+    el.querySelectorAll('[data-toggle-pwd]').forEach(function (b) {
+      b.onclick = function () {
+        var inp = document.getElementById(b.getAttribute('data-toggle-pwd'));
+        if (!inp) return;
+        var show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        b.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+        b.innerHTML = icon(show ? 'eyeOff' : 'eye');
+      };
+    });
     el.onclick = function (e) { if (e.target === el) close(); };
 
     el.querySelector('#uiChangePwdForm').onsubmit = async function (e) {
